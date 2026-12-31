@@ -111,8 +111,8 @@ function rules(s: FarmState) {
     const f = s.fields[i],
       t = f ? f.type : selected,
       c = crops[t];
-    if (order.indexOf(i) >= s.land)
-      return say("Compre o próximo terreno no botão abaixo.");
+    if ((s.plotOrder ?? order).indexOf(i) >= s.land)
+      return say("Toque no + para comprar este terreno.");
     if (f) {
       let left = c[4] - s.day + f.start;
       if (left > 0) return say(c[0] + " · faltam " + left + " dia(s)");
@@ -181,9 +181,14 @@ function rules(s: FarmState) {
     s.extra.fill(0);
     return "Venda concluída! +" + n + " moedas";
   }
-  function expand() {
+  function expand(index?: number) {
     if (s.land >= 16) return;
     if (s.money < price()) return "Faltam " + (price() - s.money) + " moedas";
+    const sequence = [...(s.plotOrder ?? order)];
+    const pos = index === undefined ? s.land : sequence.indexOf(index);
+    if (pos < s.land) return "Escolha um terreno com +.";
+    [sequence[s.land], sequence[pos]] = [sequence[pos], sequence[s.land]];
+    s.plotOrder = sequence;
     s.money -= price();
     s.land++;
     return "Novo terreno liberado!";
@@ -207,7 +212,8 @@ function rules(s: FarmState) {
 }
 
 type Action =
-  | { type: "feed" | "irrigate" | "advance" | "expand" | "sell" }
+  | { type: "feed" | "irrigate" | "advance" | "sell" }
+  | { type: "expand"; index?: number }
   | { type: "feedFish" | "fish" | "enlarge" | "pick" }
   | { type: "plot"; index: number; seed: number }
   | { type: "purchase"; item: Purchase }
@@ -236,7 +242,7 @@ export function applyCommand(s: FarmState, cmd: Command) {
       case "irrigate":
         return game.irrigate();
       case "expand":
-        return game.expand();
+        return game.expand(a.index);
       case "feedFish":
         return game.feedFish();
       case "fish":
@@ -294,7 +300,7 @@ export function createFarm(s: FarmState) {
     feed: () => send({ type: "feed" }),
     irrigate: () => send({ type: "irrigate" }),
     advance: () => send({ type: "advance" }),
-    expand: () => send({ type: "expand" }),
+    expand: (index?: number) => send({ type: "expand", index }),
     sell: () => send({ type: "sell" }),
     feedFish: () => send({ type: "feedFish" }),
     fish: () => send({ type: "fish" }),

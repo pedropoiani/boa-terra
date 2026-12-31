@@ -1,4 +1,4 @@
-import { crops, lakes } from "./catalog";
+import { crops, lakes, order } from "./catalog";
 import { initial, kinds, settle } from "./layout";
 import { maxEnergy } from "./economy";
 import type { FarmState } from "./types";
@@ -88,6 +88,11 @@ export function valid(v: unknown): v is Partial<FarmState> {
     ) &&
     optional("farmId", (x) => typeof x === "string") &&
     optional("water", Number.isSafeInteger) &&
+    optional("plotOrder", (x) =>
+      Array.isArray(x) && x.length === order.length &&
+      new Set(x).size === order.length && x.every(i => order.includes(i)) &&
+      order.slice(0, 9).every((id, i) => x[i] === id)
+    ) &&
     optional("land", (x) => count(x) && Number(x) >= 9 && Number(x) <= 16) &&
     optional("lake", (x) => count(x) && !!lakes[Number(x) - 1]) &&
     optional("extra", (x) => list(x, count)) &&

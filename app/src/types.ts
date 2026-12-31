@@ -11,6 +11,7 @@ export interface FarmState {
   day: number;
   harvest: number;
   land: number;
+  plotOrder?: number[];
   quests: number;
   fields: ({ type: number; start: number } | null)[];
   stock: number[];

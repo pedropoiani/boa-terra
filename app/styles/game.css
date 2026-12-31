@@ -850,3 +850,17 @@ dialog[open]::backdrop {
     transition: none !important;
   }
 }
+
+#plotMenu { max-height: 92dvh; overflow: auto; margin: auto; }
+#plotTitle { flex: 1; font-size: 19px; }
+#cancelPlot { background: #e6edd8; color: #235138; min-width: 42px; }
+#varieties { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+#varieties button {
+  background: #f6eed7; color: #244632; border: 2px solid transparent;
+  margin: 0; padding: 10px 2px; box-shadow: none; font-size: 15px;
+}
+#varieties button[aria-pressed=true] { background: #e2f3cb; border-color: #328250; }
+#varieties small { display: block; margin-top: 5px; font-size: 12px; }
+#confirmPlot { width: 100%; min-height: 48px; font-size: 16px; }
+#plotMenu p { margin: 10px 0; line-height: 1.45; }
+#confirmPlot:disabled { background: #d8dfd4; color: #485c50; box-shadow: none; }

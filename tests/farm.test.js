@@ -79,3 +79,22 @@ test("Construções respeitam lavoura, lago e outras peças", () => {
   assert.equal(available(layout, 6, { ...fence, x: -9.5, z: 6 }), false);
   assert.ok(available(layout, 6, { ...fence, x: -9.5, z: 6, r: 1 }));
 });
+
+test("Compra no + preserva o canteiro escolhido e a expansão pela loja", () => {
+  const s = restore(), game = createFarm(s);
+  s.money = 49;
+  game.expand(15);
+  assert.equal(s.land, 9);
+  s.money = 200;
+  game.expand(15);
+  game.expand(15);
+  game.expand(-1);
+  assert.equal(s.money, 150);
+  game.plot(15, 1);
+  assert.equal(s.fields[15].type, 1);
+  game.plot(3, 0);
+  assert.equal(s.fields[3], null);
+  game.expand();
+  assert.equal(s.land, 11);
+  assert.equal(new Set(s.plotOrder).size, 16);
+});

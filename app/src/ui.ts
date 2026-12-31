@@ -3,6 +3,7 @@ import {
   appleLimit,
   cost,
   crops,
+  order,
   effort,
   fishDays,
   goods,
@@ -50,6 +51,67 @@ export function interfaceFor(
   const paint = hud(s, $);
   const panel = $("panel") as HTMLDialogElement;
   const say = (t: string) => ($("hint").textContent = t);
+  const plotMenu = $("plotMenu") as HTMLDialogElement;
+  const confirmPlot = $("confirmPlot") as HTMLButtonElement;
+  $("cancelPlot").onclick = () => plotMenu.close();
+  plotMenu.onclick = e => {
+    if (e.target === plotMenu) plotMenu.close();
+  };
+
+  function choosePlot(index: number) {
+    planting(false);
+    const locked = (s.plotOrder ?? order).indexOf(index) >= s.land;
+    const choices = $("varieties");
+    choices.replaceChildren();
+    $("plotBalance").textContent = "Terreno " + (index + 1) + " · 🪙 " + s.money + " · ⚡ " + s.energy;
+    if (!plotMenu.open) plotMenu.showModal();
+    if (locked) {
+      $("plotTitle").textContent = "Comprar mais um terreno?";
+      const amount = price();
+      confirmPlot.disabled = s.money < amount;
+      $("plotDetail").textContent = confirmPlot.disabled
+        ? "Faltam " + (amount - s.money) + " moedas para comprar este terreno."
+        : "Este terreno ficará pronto para plantar. Saldo após a compra: " + (s.money - amount) + " moedas.";
+      confirmPlot.textContent = "Comprar terreno · 🪙 " + amount;
+      confirmPlot.onclick = () => {
+        run(() => game.expand(index));
+        if (s.plotOrder?.[s.land - 1] === index) choosePlot(index);
+      };
+      return;
+    }
+    $("plotTitle").textContent = "O que plantar?";
+    let seed = selected;
+    function preview(i: number) {
+      seed = i;
+      const [name, icon, cost, sale, days] = crops[i];
+      const harvestDay = s.day + days - Number(rains(s) && days > 1);
+      const short = !s.seeds[i] && s.money < cost;
+      confirmPlot.disabled = short || s.energy < effort.plot;
+      confirmPlot.textContent = "Plantar " + icon + " " + name;
+      $("plotDetail").textContent = s.energy < effort.plot
+        ? "Durma para recuperar energia."
+        : short ? "Faltam " + (cost - s.money) + " moedas. O trigo é grátis."
+        : "Colheita no dia " + harvestDay + " · Venda por 🪙 " + sale + " · Custo ⚡ " + effort.plot;
+      Array.from(choices.children).forEach((el, j) =>
+        el.setAttribute("aria-pressed", String(i === j)));
+    }
+    crops.forEach(([name, icon, cost, , days], i) => {
+      const button = document.createElement("button");
+      const info = document.createElement("small");
+      info.textContent = (s.seeds[i] ? "Estoque ×" + s.seeds[i] : cost ? "🪙 " + cost : "Grátis")
+        + " · " + days + (days === 1 ? " dia" : " dias");
+      button.append(icon + " " + name, info);
+      button.onclick = () => preview(i);
+      choices.append(button);
+    });
+    preview(seed);
+    confirmPlot.onclick = () => {
+      selected = seed;
+      $("plant").querySelector("i")!.textContent = crops[seed][1];
+      plotMenu.close();
+      run(() => game.plot(index, seed));
+    };
+  }
   function open(i: number) {
     tab = i;
     $("notice").textContent = "";
@@ -508,6 +570,7 @@ export function interfaceFor(
     if (target === "tree") run(game.pick);
     else if (target === "lake")
       run(s.fishGrowth >= fishDays ? game.fish : game.feedFish);
+    else if (!s.fields[target]) choosePlot(target);
     else run(() => game.plot(target, selected));
   };
 }

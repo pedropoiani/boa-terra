@@ -239,7 +239,7 @@ export function createView(
       let x = (i % 4) * 2 - 3,
         z = Math.floor(i / 4) * 2 - 3,
         f = s.fields[i];
-      if (order.indexOf(i) >= s.land) {
+      if ((s.plotOrder ?? order).indexOf(i) >= s.land) {
         B(0x82b953, x, 0.035, z, 1.92, 0.07, 1.92);
         for (let k of [0, 1])
           B(0xd6ed95, x, 0.08, z, k ? 0.54 : 0.13, 0.03, k ? 0.13 : 0.54);
