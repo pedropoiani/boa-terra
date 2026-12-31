@@ -53,3 +53,7 @@ A macieira guarda até 3 maçãs e precisa ser colhida. O cardume precisa de 2 d
 As áreas ocupadas ficam em zones, em app/src/layout.ts, usadas pela construção e pelo cenário. Ao acrescentar um objeto fixo, registre a área ali. O lago reserva desde o início o espaço do tamanho máximo. settle leva peças salvas em áreas ocupadas ao ponto livre mais próximo.
 
 À noite são ligadas só três luzes reais, sem sombra. Os clarões dos lampiões, inclusive os do jogador, são desenhados no chão.
+
+## Proteção das partidas
+
+storage.ts mantém três chaves: boaTerraV1 (partida), boaTerraV1-reserva (cópia renovada a cada dia do jogo e ao abrir) e boaTerraV1-danificada (original ilegível, guardado antes de ser substituído). valid confere cada campo. Ao acrescentar um campo a FarmState, inclua a regra dele ali, aceitando a ausência em partidas antigas. copies.ts salva, exporta e abre cópias em arquivo pelo menu ☰.

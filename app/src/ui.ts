@@ -44,7 +44,8 @@ export function interfaceFor(
 ) {
   let selected = 0,
     tab = 0,
-    sleeping = false;
+    sleeping = false,
+    warned = false;
   const { price, total } = game;
   const panel = $("panel") as HTMLDialogElement;
   const say = (t: string) => ($("hint").textContent = t);
@@ -471,7 +472,12 @@ export function interfaceFor(
       " · " +
       s.stock[selected] +
       " no celeiro";
-    $("saved").textContent = sync() ? "✓ Salvo" : "Só nesta sessão";
+    const ok = sync();
+    $("saved").textContent = ok ? "✓ Salvo" : "Só nesta sessão";
+    if (!ok && !warned) {
+      warned = true;
+      say("Não foi possível salvar. Guarde uma cópia no menu ☰.");
+    }
     if (panel.open) menu();
   }
   function run(fn: () => string | undefined) {
