@@ -15,6 +15,7 @@ export function createView(
   s: FarmState,
   $: Lookup,
   onTap: (target: Target) => void,
+  sound: ReturnType<typeof import("../sound").soundscape>,
 ) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
@@ -135,7 +136,10 @@ export function createView(
     ) => piece(disc, ...a);
 
   const { base, animals } = loadModels(scene);
-  const build = construction(scene, s, $, base, () => farm());
+  const build = construction(scene, s, $, base, () => {
+    farm();
+    sound.build();
+  });
   const [treeX, treeZ] = zones.orchard;
   const crown = new T.Vector3(treeX, 2, treeZ);
   function spot(ray: T.Ray, { x, z }: T.Vector3): Target | undefined {
@@ -278,6 +282,7 @@ export function createView(
       35 * Math.sin(tilt) + 0.4,
       35 * Math.cos(tilt) * Math.cos(angle),
     );
+    sound.camera(angle, zoom);
     camera.lookAt(0, 0.4, 0);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);

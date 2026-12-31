@@ -53,8 +53,14 @@
     </div>
   </footer>
   <dialog id="options" aria-label="Menu da fazenda">
-    <div class="row"><strong>Boa Terra</strong><small>v0.8.0</small></div>
+    <div class="row"><strong>Boa Terra</strong><small>v0.9.0</small></div>
     <button id="resume">Voltar à fazenda</button>
+    <details id="sound"><summary>🎧 Som e música</summary>
+      <button id="mute" aria-pressed="false">Silenciar tudo</button>
+      <div id="mix"></div>
+      <label><input type="checkbox" id="rain"> Som de chuva</label>
+      <small id="audioStatus" role="status"></small>
+    </details>
     <button id="saveNow">💾 Salvar agora</button>
     <button id="export">Guardar uma cópia em arquivo</button>
     <button id="import">Abrir uma cópia</button>

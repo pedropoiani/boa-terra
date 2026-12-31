@@ -545,3 +545,49 @@ footer:has(#builder:not([hidden])) > :not(#builder) {
     font-size: 11px;
   }
 }
+
+#options {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+#sound {
+  background: #edf3dc;
+  border-radius: 16px;
+  margin: 6px 0;
+  padding: 12px;
+}
+#sound summary {
+  cursor: pointer;
+  text-align: center;
+  font-size: 16px;
+}
+#sound #mute {
+  background: #286044;
+  color: white;
+  margin: 10px 0 4px;
+}
+#sound label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+#mix label {
+  display: grid;
+  grid-template-columns: 72px minmax(60px, 1fr) 44px;
+}
+#sound input {
+  accent-color: #286044;
+  height: 30px;
+  margin: 0;
+}
+#sound input[type="range"] {
+  width: 100%;
+}
+#sound output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#sound small {
+  display: block;
+}
