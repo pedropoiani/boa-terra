@@ -4,12 +4,15 @@ import { restore } from "../app/src/storage.ts";
 import { timed } from "./clock.js";
 import { createFarm, tick } from "../app/src/farm.ts";
 import { dayLength, nightfall, restTime } from "../app/src/catalog.ts";
-import { daytime, maxEnergy, minutes, period } from "../app/src/economy.ts";
+import { daytime, maxEnergy, minutes, period, restIn } from "../app/src/economy.ts";
 import {
   available,
   clear,
   initial,
   lakeShape,
+  nearest,
+  size,
+  snap,
   zones,
 } from "../app/src/layout.ts";
 
@@ -193,4 +196,49 @@ test("O relógio vai das 6h às 22h junto com o período do dia", () => {
     assert.match(name, new RegExp(expected));
   }
   assert.equal(last, 22 * 60);
+});
+test("Comer recupera energia sem passar do máximo nem gastar à toa", () => {
+  const s = restore(),
+    g = timed(s);
+  s.extra = [1, 1, 1, 1, 0, 0];
+  assert.match(g.eat(0), /cheia/);
+  s.energy = 0;
+  assert.match(g.eat(4), /Falta maçã/);
+  for (const bad of [2, 3, -1, 0.5, "x", null]) g.eat(bad);
+  assert.equal(s.energy, 0);
+  g.eat(0);
+  assert.equal(s.energy, 2);
+  s.energy = 18;
+  g.eat(1);
+  assert.equal(s.energy, maxEnergy(s));
+  assert.deepEqual(s.extra, [0, 0, 1, 1, 0, 0]);
+});
+test("A espera informada é a real e o nível novo já traz sua energia", () => {
+  const s = restore(),
+    g = timed(s);
+  s.energy = 0;
+  s.fishGrowth = 2;
+  g.wait(4000);
+  assert.match(g.fish(), /Espere 16 s\./);
+  assert.equal(restIn(s, 2, g.now()), 16000);
+  g.wait(16000);
+  s.xp = 45;
+  g.fish();
+  assert.equal(s.energy, 2);
+  assert.equal(maxEnergy(s), 22);
+});
+test("Peças encaixam dentro da fazenda e deslizam ao lugar livre próximo", () => {
+  const layout = initial();
+  for (const r of [0, 1]) {
+    const p = snap({ kind: 0, x: 0, z: 0, r }, 50, -50);
+    const [w, d] = size(p);
+    assert.ok(p.x + w / 2 <= 10 && p.x + w / 2 > 9.7);
+    assert.ok(p.z - d / 2 >= -10 && p.z - d / 2 < -9.7);
+  }
+  const barn = layout[0];
+  assert.equal(nearest(layout, 0, barn), barn);
+  const near = nearest(layout, 1, { ...layout[1], x: 0.75 }, 2);
+  assert.ok(near && available(layout, 1, near));
+  assert.ok(Math.hypot(near.x - 0.75, near.z - layout[1].z) < 2);
+  assert.equal(nearest(layout, 1, { ...layout[1], x: 0, z: 0 }, 2), undefined);
 });

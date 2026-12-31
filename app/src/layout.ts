@@ -70,23 +70,36 @@ export function clear(items: Item[], x: number, z: number, r: number) {
     !items.some((q) => hit(q.x, q.z, ...(size(q) as [number, number])))
   );
 }
+// Encaixa na grade de um quarto de unidade, sem sair da fazenda.
+export function snap(p: Item, x: number, z: number): Item {
+  const fit = (v: number, side: number) => {
+    const edge = Math.floor((10 - side / 2) * 4) / 4;
+    return Math.min(edge, Math.max(-edge, Math.round(v * 4) / 4));
+  };
+  const [w, d] = size(p);
+  return { ...p, x: fit(x, w), z: fit(z, d) };
+}
+// O ponto livre mais próximo de p, a até reach unidades de distância.
+export function nearest(items: Item[], id: number, p: Item, reach = Infinity) {
+  if (available(items, id, p)) return p;
+  let best: Item | undefined,
+    near = reach ** 2;
+  for (let x = -10; x <= 10; x += 0.25)
+    for (let z = -10; z <= 10; z += 0.25) {
+      const d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d < near && available(items, id, { ...p, x, z })) {
+        near = d;
+        best = { ...p, x, z };
+      }
+    }
+  return best;
+}
 // Leva para o ponto livre mais próximo as peças salvas que uma mudança do
 // mapa deixou em cima de algo. As demais ficam onde o jogador colocou.
 export function settle(saved: Item[]) {
   const items = saved.map((p) => ({ ...p }));
   items.forEach((p, id) => {
-    if (available(items, id, p)) return;
-    let best: Item | undefined,
-      near = Infinity;
-    for (let x = -10; x <= 10; x += 0.25)
-      for (let z = -10; z <= 10; z += 0.25) {
-        const d = (x - p.x) ** 2 + (z - p.z) ** 2;
-        if (d < near && available(items, id, { ...p, x, z })) {
-          near = d;
-          best = { ...p, x, z };
-        }
-      }
-    if (best) items[id] = best;
+    items[id] = nearest(items, id, p) ?? p;
   });
   return items;
 }

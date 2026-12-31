@@ -211,7 +211,10 @@ footer:has(#builder:not([hidden])) > :not(#builder) {
   font-size: 12px;
   padding: 7px 12px 11px;
   border-radius: 14px;
-  pointer-events: none;
+  min-height: 0;
+  box-shadow: none;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 #charge {
   position: absolute;

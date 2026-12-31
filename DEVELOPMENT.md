@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.12.0
+# Boa Terra 3D · 0.14.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -30,7 +30,7 @@ Antes de publicar, confirme em tela estreita que a pinça e o arraste não plant
 
 ## Construção e animação na versão 0.5
 
-O martelo abre a edição. Use o seletor para adicionar uma decoração ou mover uma peça. Toque no terreno, gire em passos de 90° e confirme. O encaixe usa um quarto de unidade. A rotação da câmera continua disponível. Apenas decorações podem ser retiradas. As seis posições de produção são reservadas mesmo antes da compra para que um abrigo futuro não apareça sobre outra peça.
+O martelo abre a edição (veja o arraste na versão 0.14). O seletor adiciona decorações e também escolhe peças. Gire em passos de 90° e confirme. O encaixe usa um quarto de unidade. A rotação da câmera continua disponível. Apenas decorações podem ser retiradas. As seis posições de produção são reservadas mesmo antes da compra para que um abrigo futuro não apareça sobre outra peça.
 
 Em app/src/layout.ts, mantenha a ordem dos tipos e ajuste as dimensões ao substituir modelos. A lista layout é salva com a partida. A edição temporária fica em view/build.ts. A animação em view/scene.ts usa os pivôs locais head, tail, wingL, wingR e leg seguido por L ou R e F ou B. Preserve esses nomes ao editar no Blender. As sombras da vegetação e das plantas acompanham o mesmo deslocamento dos vértices usado no material visível.
 
@@ -95,6 +95,12 @@ A partida guarda horários reais em milissegundos: dawn (último amanhecer), res
 A terra regada, à mão ou pela chuva, adianta 25% do crescimento (waterBoost) do que está plantado e do que for plantado no mesmo dia. A irrigação adianta 25% de cada plantio e soma com a chuva. restore converte os plantios em dias das partidas anteriores, mantendo a fração já crescida.
 
 Nos testes, use tests/clock.js para simular a passagem do tempo.
+
+## Energia e construção na versão 0.14
+
+Ovo, maçã, leite e peixe do celeiro recuperam energia pelo comando eat, com os pontos em snacks, em catalog.ts (cerca de 1 ⚡ a cada 3 moedas do preço de venda). Trigo, que é grátis, fica de fora para a energia não ser infinita. Ao subir de nível, os 2 pontos de espaço ganhos já vêm cheios; encher tudo a cada nível renderia energia sem fim. restIn em economy.ts diz quanto falta para chegar a um valor. Tocar na energia abre a seção dela em Cuidados.
+
+No modo de construção, arrastar uma peça a move e arrastar o chão gira a câmera. Um toque escolhe a peça ou leva a escolhida até o ponto. Ao soltar em lugar ocupado, a peça desliza até o ponto livre mais próximo em até 2 unidades (nearest em layout.ts); se não houver, fica vermelha. Confirmar mantém o modo aberto, e pegar outra peça confirma a anterior quando ela foi movida para um lugar livre.
 
 ## Desempenho na versão 0.10
 

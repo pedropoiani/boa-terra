@@ -13,6 +13,13 @@ export const species = ["Galinheiro", "Estábulo", "Chiqueiro", "Aprisco"],
   cost = [0, 75, 120, 180];
 // Energia gasta em cada tarefa. Vender, comprar e construir não cansam.
 export const effort = { plot: 1, water: 2, feed: 1, fish: 2, pick: 1 };
+// Comida do celeiro que recupera energia: posição em extra e pontos.
+export const snacks = [
+  { item: 0, energy: 2 },
+  { item: 4, energy: 3 },
+  { item: 1, energy: 5 },
+  { item: 5, energy: 6 },
+];
 // Tempo real, em milissegundos: um dia da fazenda e cada ponto de energia.
 export const dayLength = 6 * 60_000;
 export const restTime = 10_000;

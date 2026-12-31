@@ -11,11 +11,12 @@ import {
   order,
   restTime,
   rush,
+  snacks,
   values,
   waterBoost,
 } from "./catalog";
 import { rains } from "./weather";
-import { claim, level, lucky, maxEnergy, pack, sellProduct, span } from "./economy";
+import { claim, level, lucky, maxEnergy, pack, products, restIn, sellProduct, span } from "./economy";
 type Field = NonNullable<FarmState["fields"][number]>;
 const growTime = (f: Field) => crops[f.type][4] * 1000;
 // Crescimento de 0 a 1 e o tempo que falta, em milissegundos.
@@ -92,7 +93,11 @@ function rules(s: FarmState, now = Date.now()) {
     );
   const tired = (n: number) =>
     s.energy < n
-      ? "Sem energia. Volta 1 ⚡ a cada " + span(restTime) + "."
+      ? "Falta energia. Espere " +
+        span(restIn(s, n, now)) +
+        (snacks.some(({ item }) => s.extra[item])
+          ? " ou coma algo em Cuidados."
+          : ".")
       : undefined;
   function feed() {
     if (s.fed) return "Já alimentados.";
@@ -104,6 +109,18 @@ function rules(s: FarmState, now = Date.now()) {
     s.meals++;
     s.xp += 5;
     return "A produção chega no próximo dia.";
+  }
+  // Come um produto do celeiro. O que passar do máximo se perde.
+  function eat(item: number) {
+    const snack = snacks.find((v) => v.item === item);
+    if (!snack) return "Isso não dá para comer.";
+    const { name, icon } = products[crops.length + item];
+    if (!s.extra[item]) return "Falta " + name.toLowerCase() + " no celeiro.";
+    const gain = Math.min(snack.energy, maxEnergy(s) - s.energy);
+    if (gain <= 0) return "Sua energia já está cheia.";
+    s.extra[item]--;
+    s.energy += gain;
+    return icon + " Que delícia! +" + gain + " ⚡";
   }
   function irrigate() {
     if (s.water === s.day || s.sprinkler || !s.fields.some(Boolean))
@@ -302,6 +319,7 @@ function rules(s: FarmState, now = Date.now()) {
     prices,
     purchase,
     hurry,
+    eat,
   };
 }
 
@@ -312,6 +330,7 @@ type Action =
   | { type: "plot"; index: number; seed: number }
   | { type: "purchase"; item: Purchase }
   | { type: "rush"; target: Rush }
+  | { type: "eat"; item: number }
   | { type: "pack"; seed: number }
   | { type: "claim"; id: string }
   | { type: "sale"; product: number; quantity: number };
@@ -328,7 +347,8 @@ export function applyCommand(s: FarmState, cmd: Command, now = Date.now()) {
   tick(s, now);
   const a = cmd.action,
     game = rules(s, now),
-    before = level(s);
+    before = level(s),
+    limit = maxEnergy(s);
   function execute() {
     switch (a.type) {
       case "feed":
@@ -355,6 +375,8 @@ export function applyCommand(s: FarmState, cmd: Command, now = Date.now()) {
         return game.purchase(a.item);
       case "rush":
         return game.hurry(a.target);
+      case "eat":
+        return game.eat(a.item);
       case "pack":
         return pack(s, a.seed);
       case "claim":
@@ -369,6 +391,8 @@ export function applyCommand(s: FarmState, cmd: Command, now = Date.now()) {
   s.revision++;
   if (level(s) > before) {
     s.money += 10;
+    // O espaço ganho com o nível já vem cheio.
+    s.energy += maxEnergy(s) - limit;
     const bonus = level(s) % 5 === 0;
     if (bonus) {
       s.seeds[3] += 5;
@@ -399,6 +423,7 @@ export function createFarm(s: FarmState, clock = Date.now) {
     plot: (index: number, seed: number) => send({ type: "plot", index, seed }),
     purchase: (item: Purchase) => send({ type: "purchase", item }),
     hurry: (target: Rush) => send({ type: "rush", target }),
+    eat: (item: number) => send({ type: "eat", item }),
     pack: (seed: number) => send({ type: "pack", seed }),
     sale: (product: number, quantity: number) =>
       send({ type: "sale", product, quantity }),

@@ -1,5 +1,5 @@
 import type { FarmState } from "./types";
-import { crops, dayLength, goods, nightfall, values } from "./catalog";
+import { crops, dayLength, goods, nightfall, restTime, values } from "./catalog";
 export const products = [
   ...crops.map(([name, icon, , price]) => ({ name, icon, price })),
   ...["Ovo", "Leite", "Porco", "Lã", "Maçã", "Peixe"].map((name, i) => ({
@@ -10,6 +10,9 @@ export const products = [
 ];
 export const level = (s: FarmState) => 1 + Math.floor(s.xp / 50);
 export const maxEnergy = (s: FarmState) => Math.min(40, 18 + 2 * level(s));
+// Milissegundos até o descanso levar a energia a n pontos.
+export const restIn = (s: FarmState, n: number, now = Date.now()) =>
+  n > s.energy ? Math.max(0, s.rest + (n - s.energy) * restTime - now) : 0;
 // 0 é o amanhecer e 1 é a noite. O dia passa em tempo real.
 export const daytime = (s: FarmState, now = Date.now()) =>
   Math.min(1, Math.max(0, (now - s.dawn) / dayLength));

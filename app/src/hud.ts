@@ -1,6 +1,6 @@
 import type { FarmState, Lookup } from "./types";
 import { skies, weather } from "./weather";
-import { level, maxEnergy, minutes, missions, period } from "./economy";
+import { level, maxEnergy, minutes, missions, period, restIn, span } from "./economy";
 
 // Nível, dinheiro e energia desenhados sobre a fazenda, com os efeitos de ganho.
 export function hud(s: FarmState, $: Lookup) {
@@ -78,10 +78,16 @@ export function hud(s: FarmState, $: Lookup) {
       `Relógio da fazenda: ${time}, ${period(s)}, dia ${s.day}`,
     );
     $("day").textContent = skies[weather(s)][1] + " Dia " + s.day + " ·";
-    $("power").textContent = "⚡ " + s.energy + "/" + max;
+    $("power").textContent = "⚡ " +
+      s.energy +
+      "/" +
+      max +
+      (s.energy < max ? " · +1 em " + span(restIn(s, s.energy + 1)) : "");
     $("charge").style.width = (s.energy / max) * 100 + "%";
-    $("energy").setAttribute("aria-valuenow", String(s.energy));
-    $("energy").setAttribute("aria-valuemax", String(max));
+    $("energy").setAttribute(
+      "aria-label",
+      `Energia: ${s.energy} de ${max}. Ver como recuperar`,
+    );
     $("energy").classList.toggle("low", s.energy <= max * 0.2);
     $("fuel").textContent = "⚡ " + s.energy;
     if (s.money !== money) {

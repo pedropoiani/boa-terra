@@ -1,6 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { kinds, available, size, type Item } from "../layout";
+import { available, kinds, nearest, size, snap, type Item } from "../layout";
 import { merge } from "./merge";
 import { gestures } from "./controls";
 import { save } from "../storage";
@@ -122,6 +122,7 @@ export function construction(
   wire(base);
   const nodes = [...base],
     select = $("piece") as HTMLSelectElement,
+    turn = $("turn") as HTMLButtonElement,
     ok = $("place") as HTMLButtonElement;
   const pad = new T.Mesh(
     new T.BoxGeometry(1, 0.06, 1),
@@ -129,10 +130,18 @@ export function construction(
   );
   scene.add(pad);
   pad.visible = false;
-  let draft: Item | undefined,
+  let open = false,
+    draft: Item | undefined,
     id = 0,
+    // A peça saiu do lugar ou girou desde que foi escolhida.
+    touched = false,
+    // Peça sob o dedo e a distância entre o toque e o centro dela.
+    held: { id: number; dx: number; dz: number } | undefined,
+    lifted = false,
     preview: T.Group | undefined;
+  const caster = new T.Raycaster();
   const owned = (k: number) => k < 2 || k >= 6 || s.pens[k - 2];
+  const fresh = () => id >= s.layout.length;
   function position(node: T.Group, p: Item) {
     node.position.set(p.x, 0, p.z);
     node.rotation.y = (p.r * Math.PI) / 2;
@@ -146,50 +155,33 @@ export function construction(
         scene.add(nodes[i]);
       }
       position(nodes[i], p);
+      // A peça em edição aparece só na prévia, mesmo se a fazenda se redesenhar.
+      if (draft && i === id) nodes[i].visible = false;
     });
   }
   function show() {
-    if (!draft) return;
     const p = draft;
+    pad.visible = !!p;
+    $("cancel").textContent = p ? "Cancelar" : "Concluir";
+    $("remove").hidden = !p || id < 6 || fresh();
+    turn.disabled = !p;
+    ok.disabled = !p || !available(s.layout, id, p);
+    if (!p) {
+      $("valid").textContent = "Arraste um prédio ou enfeite para mover";
+      return;
+    }
     position(preview!, p);
+    preview!.position.y = lifted ? 0.3 : 0;
     const [w, d] = size(p);
     pad.position.set(p.x, 0.09, p.z);
     pad.scale.set(w + 0.42, 1, d + 0.42);
-    pad.visible = true;
-    ok.disabled = !available(s.layout, id, p);
     pad.material.color.setHex(ok.disabled ? 0xff3939 : 0x33ffd1);
     $("valid").textContent = ok.disabled
-      ? "🔴 Ocupado ou fora da área · escolha outro local"
-      : "Toque no chão para posicionar • Grátis";
+      ? "🔴 Ocupado · escolha outro local"
+      : kinds[p.kind] + " · arraste ou toque no chão";
   }
-  function choose() {
-    sync();
-    if (preview) scene.remove(preview);
-    const value = Number(select.value);
-    id = value < 0 ? s.layout.length : value;
-    draft =
-      value < 0 ? { kind: -value, x: -6, z: 7, r: 0 } : { ...s.layout[id] };
-    if (value >= 0) {
-      nodes[id].visible = false;
-      preview = nodes[id].clone();
-    } else preview = furniture(-value);
-    scene.add(preview);
-    $("remove").hidden = value < 6;
-    show();
-  }
-  function close() {
-    if (preview) scene.remove(preview);
-    preview = undefined;
-    draft = undefined;
-    pad.visible = false;
-    $("builder").hidden = true;
-    sync();
-    $("hint").textContent = gestures;
-  }
-  $("build").onclick = () => {
-    if (draft) return close();
-    $("builder").hidden = false;
-    select.replaceChildren();
+  function list() {
+    select.replaceChildren(new Option("Escolha uma peça…", ""));
     for (let k = 6; k < kinds.length; k++)
       select.add(new Option("+ " + kinds[k], String(-k)));
     s.layout.forEach((p, i) => {
@@ -201,46 +193,162 @@ export function construction(
           ),
         );
     });
-    $("hint").textContent = "Escolha uma peça e toque no terreno";
-    choose();
-  };
-  select.onchange = choose;
-  $("turn").onclick = () => {
-    if (draft) {
-      draft.r = (draft.r + 1) % 4;
-      show();
-    }
-  };
-  $("cancel").onclick = close;
+  }
+  // Solta a peça em edição, sem gravar.
+  function release() {
+    if (preview) scene.remove(preview);
+    preview = draft = held = undefined;
+    lifted = touched = false;
+    select.value = "";
+    sync();
+    show();
+  }
   function commit() {
     s.revision++;
-    close();
+    release();
+    list();
     changed();
-    $("saved").textContent = save(s)
-      ? "✓ Salvo"
-      : "Só nesta sessão";
+    $("saved").textContent = save(s) ? "✓ Salvo" : "Só nesta sessão";
   }
-  $("place").onclick = () => {
-    if (draft && available(s.layout, id, draft)) {
-      s.layout[id] = draft;
-      commit();
-    }
+  function place() {
+    if (!draft || !available(s.layout, id, draft)) return;
+    s.layout[id] = draft;
+    commit();
+  }
+  // Escolher outra peça confirma a anterior, se ela foi movida para um lugar livre.
+  function leave() {
+    if (touched) place();
+    if (draft) release();
+  }
+  function pick(index: number) {
+    if (draft && index === id) return;
+    leave();
+    id = index;
+    draft = { ...s.layout[id] };
+    preview = nodes[id].clone();
+    scene.add(preview);
+    select.value = String(id);
+    sync();
+    show();
+  }
+  function create(kind: number) {
+    leave();
+    id = s.layout.length;
+    const p = { kind, x: -6, z: 7, r: 0 };
+    draft = nearest(s.layout, id, p) ?? p;
+    preview = furniture(kind);
+    scene.add(preview);
+    select.value = String(-kind);
+    show();
+  }
+  function move(x: number, z: number) {
+    if (!draft) return;
+    draft = snap(draft, x, z);
+    touched = true;
+    show();
+  }
+  // Perto de um lugar livre, a peça desliza até ele em vez de ficar bloqueada.
+  function settleDraft() {
+    if (draft) draft = nearest(s.layout, id, draft, 2) ?? draft;
+    show();
+  }
+  function close() {
+    open = false;
+    release();
+    $("builder").hidden = true;
+    $("hint").textContent = gestures;
+  }
+  $("build").onclick = () => {
+    if (open) return close();
+    open = true;
+    $("builder").hidden = false;
+    $("hint").textContent = "Segure um prédio e arraste para mover";
+    list();
+    release();
   };
+  select.onchange = () => {
+    if (!select.value) return release();
+    const value = Number(select.value);
+    if (value < 0) create(-value);
+    else pick(value);
+  };
+  turn.onclick = () => {
+    if (!draft) return;
+    draft.r = (draft.r + 1) % 4;
+    draft = snap(draft, draft.x, draft.z);
+    touched = true;
+    settleDraft();
+  };
+  $("cancel").onclick = () => (draft ? release() : close());
+  ok.onclick = place;
   $("remove").onclick = () => {
-    if (id >= 6 && id < s.layout.length) {
-      s.layout.splice(id, 1);
-      scene.remove(nodes.splice(id, 1)[0]);
-      commit();
-    }
+    if (!draft || id < 6 || fresh()) return;
+    s.layout.splice(id, 1);
+    scene.remove(nodes.splice(id, 1)[0]);
+    draft = undefined;
+    commit();
   };
+  // Peça sob o dedo: primeiro o modelo, depois a base, que ajuda nas mais finas.
+  function find(ray: T.Ray, { x, z }: T.Vector3) {
+    const pieces = s.layout
+      .map((p, i) => ({ i, p, node: nodes[i] }))
+      .filter(({ i, p }) => owned(p.kind) && !(draft && i === id));
+    if (draft) pieces.push({ i: id, p: draft, node: preview! });
+    caster.ray.copy(ray);
+    let found: number | undefined,
+      far = Infinity;
+    for (const { i, node } of pieces) {
+      const [hit] = caster.intersectObject(node, true);
+      if (hit && hit.distance < far) {
+        far = hit.distance;
+        found = i;
+      }
+    }
+    return (
+      found ??
+      pieces.find(({ p }) => {
+        const [w, d] = size(p);
+        return (
+          Math.abs(x - p.x) < w / 2 + 0.25 && Math.abs(z - p.z) < d / 2 + 0.25
+        );
+      })?.i
+    );
+  }
   return {
     sync,
-    active: () => !!draft,
-    tap(x: number, z: number) {
-      if (!draft) return false;
-      draft.x = Math.round(x * 4) / 4;
-      draft.z = Math.round(z * 4) / 4;
-      show();
+    active: () => open,
+    // Início do gesto. Devolve se há uma peça para arrastar sob o dedo.
+    grab(ray: T.Ray, ground: T.Vector3) {
+      held = undefined;
+      const index = open ? find(ray, ground) : undefined;
+      if (index === undefined) return false;
+      const p = draft && index === id ? draft : s.layout[index];
+      held = { id: index, dx: p.x - ground.x, dz: p.z - ground.z };
+      return true;
+    },
+    drag(ground: T.Vector3) {
+      if (!held) return;
+      const grip = held;
+      pick(grip.id);
+      held = grip;
+      lifted = true;
+      move(ground.x + grip.dx, ground.z + grip.dz);
+    },
+    drop() {
+      held = undefined;
+      if (!lifted) return;
+      lifted = false;
+      settleDraft();
+    },
+    // Toque sem arrastar: escolhe a peça ou leva a escolhida até o ponto.
+    tap(ground: T.Vector3) {
+      if (!open) return false;
+      if (held) pick(held.id);
+      else if (draft) {
+        move(ground.x, ground.z);
+        settleDraft();
+      }
+      held = undefined;
       return true;
     },
   };

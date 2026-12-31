@@ -12,6 +12,7 @@ import {
   nightfall,
   restTime,
   rush,
+  snacks,
   species,
 } from "./catalog";
 import {
@@ -21,6 +22,7 @@ import {
   missions,
   packPrice,
   products,
+  restIn,
   span,
 } from "./economy";
 import { rains, skies, weather } from "./weather";
@@ -57,7 +59,7 @@ export function interfaceFor(
     warned = false,
     // Atualiza a janela do terreno enquanto ela está aberta.
     refresh: (() => void) | undefined;
-  const tiredText = "Sem energia. Volta 1 ⚡ a cada " + span(restTime) + ".";
+  const tiredText = "Sem energia. Volta 1 ⚡ a cada " + span(restTime) + ". Comer ou dormir recupera mais.";
   const { price, total } = game;
   const paint = hud(s, $);
   const panel = $("panel") as HTMLDialogElement;
@@ -306,6 +308,24 @@ export function interfaceFor(
     );
   }
 
+  // O tempo de descanso muda a cada segundo, sem recriar o cartão.
+  function resting() {
+    const el = document.getElementById("rest");
+    if (!el) return;
+    const max = maxEnergy(s),
+      wait = restIn(s, max);
+    el.querySelector("small")!.textContent =
+      s.energy +
+      " de " +
+      max +
+      (wait
+        ? " · cheia em " + span(wait) + ". Dormir à noite enche tudo."
+        : " · cheia!");
+    el.querySelector<HTMLElement>(".bar")!.style.setProperty(
+      "--p",
+      (s.energy / max) * 100 + "%",
+    );
+  }
   function care() {
     const [name, icon, effect] = skies[weather(s)],
       [soon, soonIcon] = skies[weather({ ...s, day: s.day + 1 })];
@@ -354,6 +374,26 @@ export function interfaceFor(
       title: "Trigo no celeiro: " + s.stock[0],
       detail: "Alimenta animais e peixes. O plantio é grátis.",
     });
+    const full = s.energy >= maxEnergy(s);
+    heading("Energia");
+    card({ icon: "⚡", title: "Descanso", detail: "", bar: 0 });
+    $("tools").lastElementChild!.id = "rest";
+    resting();
+    const food = snacks.filter(({ item }) => s.extra[item]);
+    for (const { item, energy } of food) {
+      const { name, icon, price } = products[crops.length + item];
+      card({
+        icon,
+        title: name + " ×" + s.extra[item],
+        detail: "+" + energy + " ⚡ · no mercado vale 🪙 " + price,
+      })("Comer", () => game.eat(item), full);
+    }
+    if (!food.length)
+      card({
+        icon: "🧺",
+        title: "Nada para comer",
+        detail: "Ovo, leite, maçã e peixe recuperam energia.",
+      });
   }
   function water() {
     const now = lakes[s.lake - 1],
@@ -624,6 +664,7 @@ export function interfaceFor(
   // Nível, relógio, energia e avisos. Roda a cada segundo, sem recriar botões.
   function status() {
     const ready = paint();
+    resting();
     $("next").classList.toggle("ready", daytime(s) >= nightfall);
     // Bolinha nos menus em que há algo pronto para fazer agora.
     const fishing =
@@ -725,6 +766,11 @@ export function interfaceFor(
         ".",
     );
   $("goal").onclick = () => open(4);
+  $("energy").onclick = () => {
+    open(0);
+    // A seção da energia é a última dos cuidados.
+    $("tools").scrollTop = $("tools").scrollHeight;
+  };
   $("luck").onclick = () => {
     open(2);
     // A seção dos trevos é a última da loja.
