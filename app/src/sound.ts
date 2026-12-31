@@ -1,6 +1,5 @@
 import type { FarmState, Lookup } from "./types";
 import { daytime } from "./economy";
-import { rains } from "./weather";
 import { lakeShape } from "./layout";
 
 const key = "boaTerra.audio.v1";
@@ -20,7 +19,6 @@ export function preferences(raw: string | null) {
     animals: 60,
     effects: 70,
     mute: false,
-    rain: false,
   };
   try {
     const saved = JSON.parse(raw || "{}");
@@ -28,7 +26,6 @@ export function preferences(raw: string | null) {
       if (Number.isFinite(saved[k]))
         p[k] = Math.min(100, Math.max(0, Math.round(saved[k])));
     p.mute = saved.mute === true;
-    p.rain = saved.rain === true;
   } catch {}
   return p;
 }
@@ -54,24 +51,43 @@ export function soundscape(s: FarmState, $: Lookup) {
   const loops = new Map<string, GainNode>();
   const status = $("audioStatus");
   const mute = $("mute");
-  const rain = $("rain") as HTMLInputElement;
-  // Chove na fazenda ou o jogador deixou o som de chuva sempre ligado.
-  const wet = () => p.rain || rains(s);
+  let level = 0, strike = -1, loading = false;
+  function thunder() {
+    if (!ctx || p.mute || !p.nature || document.hidden || ctx.state !== "running") return;
+    const c = ctx, rate = c.sampleRate;
+    const buffer = c.createBuffer(1, rate * 3, rate);
+    const samples = buffer.getChannelData(0);
+    let rumble = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate;
+      rumble += (Math.random() * 2 - 1 - rumble) * (950 / rate);
+      samples[i] = Math.tanh(4 * rumble) * Math.min(1, t * 45) *
+        Math.exp(-1.55 * t) * (0.68 + 0.18 * Math.cos(17*t) + 0.13 * Math.cos(9*t));
+    }
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.connect(buses.get("nature")!);
+    src.start();
+  }
+  function startRain() {
+    if (!ctx || !level || loading || loops.has("chuva") || p.mute || !p.nature) return;
+    loading = true;
+    void play("chuva", "nature", level, true).finally(() => { loading = false; });
+  }
   function volume(node: GainNode, value: number) {
     node.gain.setTargetAtTime(value, node.context.currentTime, 0.035);
   }
   function apply() {
     mute.textContent = p.mute ? "Ativar som" : "Silenciar tudo";
     mute.setAttribute("aria-pressed", String(p.mute));
-    rain.checked = p.rain;
     for (const [k, b] of buses) volume(b, p.mute ? 0 : p[k] / 100);
-    if (loops.has("chuva")) volume(loops.get("chuva")!, wet() ? 0.48 : 0);
+    if (loops.has("chuva")) volume(loops.get("chuva")!, level);
     if (ctx && !p.mute) {
       if (p.music) void play("musica", "music", 0.66, true);
       if (p.nature) {
         void play("campo", "nature", 0.54, true);
         void play("lago", "nature", water(), true);
-        if (wet()) void play("chuva", "nature", 0.48, true);
+        startRain();
       }
     }
   }
@@ -85,10 +101,6 @@ export function soundscape(s: FarmState, $: Lookup) {
   }
   mute.onclick = () => {
     p.mute = !p.mute;
-    change();
-  };
-  rain.onchange = () => {
-    p.rain = rain.checked;
     change();
   };
   for (const k of channels) {
@@ -146,7 +158,7 @@ export function soundscape(s: FarmState, $: Lookup) {
       src.buffer = buffer;
       src.loop = loop;
       src.playbackRate.value = rate;
-      node.gain.value = name === "chuva" && !wet() ? 0 : gain;
+      node.gain.value = name === "chuva" ? level : gain;
       src.connect(node).connect(buses.get(bus)!);
       src.start();
       if (loop) loops.set(name, node);
@@ -227,6 +239,19 @@ export function soundscape(s: FarmState, $: Lookup) {
     },
     build() {
       void play("madeira", "effects", 0.8);
+    },
+    weather(amount: number, bolt: number) {
+      const next = amount > 0.02 ? amount * 0.65 : 0;
+      if (next !== level) {
+        level = next;
+        const loop = loops.get("chuva");
+        if (loop) volume(loop, level);
+        else if (level > 0) startRain();
+      }
+      if (bolt >= 0 && bolt !== strike) {
+        strike = bolt;
+        if (level) thunder();
+      }
     },
     sync() {
       const old = last;

@@ -10,6 +10,7 @@ export interface Mood {
   wet: number;
   // Clarão de relâmpago, de 0 a 1.
   flash: number;
+  bolt?: number;
 }
 const DROPS = 620,
   SPLASHES = 130;
@@ -200,6 +201,7 @@ export function climate(scene: T.Scene) {
       // pisca, e não aparece para quem pediu menos movimento.
       const slot = Math.floor(t / 11),
         since = t - slot * 11 - ((slot * 7919) % 70) / 10;
+      mood.bolt = sky === "storm" && since >= 0.55 && since < 1.05 ? slot : -1;
       mood.flash =
         sky === "storm" && !calm.matches && since > 0
           ? Math.min(1, since / 0.08) * Math.exp(-since * 4)

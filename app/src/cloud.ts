@@ -14,12 +14,55 @@ export function cloud(state: FarmState) {
   const key = "boaTerraV1-cloud";
   let active = false, busy = false, last = "", version = 0;
   let auth: any, api: any, db: any, fs: any, uid = "";
+  const badge = document.getElementById("syncBadge")!;
+  let sent = 0, failed = false, watching = false;
+  const history = document.createElement("small");
+  status.after(history);
+  badge.onclick = () => {
+    document.getElementById("settings")!.click();
+    button.scrollIntoView({block:"center"});
+    if (active) void sync(); else if (!busy) status.textContent = "Conecte o Google para sincronizar.";
+  };
+  function show() {
+    const offline = !navigator.onLine;
+    const pending = active && last !== JSON.stringify(state);
+    const time = sent ? new Date(sent).toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit"}) : "";
+    badge.textContent = "☁️ " + (offline ? "Offline" : busy ? "Sincronizando" :
+      failed ? "Atenção" : !active ? "Desconectado" : pending ? "Pendente" : "✓ " + time);
+    badge.dataset.alert = String(offline || failed || (!active && !busy));
+    history.textContent = sent ? "Último envio confirmado em " + new Date(sent).toLocaleString("pt-BR") : "Nenhum envio confirmado para esta partida.";
+  }
+  const summary = (f: FarmState) => "dia " + f.day + " · " + f.money + " moedas";
+  const prefix = key + "-backup-";
+  function backup() {
+    localStorage.setItem(prefix + state.farmId + "-" + Date.now(), JSON.stringify(state));
+  }
+  try {
+    for (const name of Object.keys(localStorage).filter(k => k.startsWith(prefix))) {
+      const copy = parse(localStorage.getItem(name));
+      if (!copy) continue;
+      const restore = document.createElement("button");
+      restore.textContent = "Recuperar cópia · " + summary(copy);
+      restore.onclick = () => {
+        if (busy || !confirm("Abrir " + summary(copy) + " no lugar de " + summary(state) + "? A sincronização ficará pausada.")) return;
+        try {
+          backup();
+          localStorage.removeItem(key);
+          active = false;
+          if (!save(copy)) throw Error();
+          location.reload();
+        } catch { status.textContent = "Falha ao guardar a partida. Libere espaço e tente de novo."; show(); }
+      };
+      history.after(restore);
+    }
+  } catch { /* Armazenamento indisponível */ }
   const label = () => {
+    show();
     button.textContent = active ? "Desconectar nuvem" : "☁️ Conectar com Google";
     button.disabled = busy;
   };
   function remember() {
-    localStorage.setItem(key, JSON.stringify({uid, version, farm: state.farmId}));
+    localStorage.setItem(key, JSON.stringify({uid, version, sent, farm: state.farmId}));
   }
   document.getElementById("options")!.addEventListener("toggle", () => {
     if (navigator.onLine) void Promise.all(["app","auth","firestore"].map(sdk)).catch(() => {});
@@ -27,6 +70,7 @@ export function cloud(state: FarmState) {
   async function sync(manual = false) {
     if (busy || (!manual && !active)) return;
     if (!navigator.onLine) {
+      show();
       status.textContent = "Offline · progresso local";
       return;
     }
@@ -50,6 +94,16 @@ export function cloud(state: FarmState) {
         auth = api.getAuth(client);
         await auth.authStateReady();
       }
+      if (!watching) {
+        watching = true;
+        api.onAuthStateChanged(auth, (user: any) => {
+          if (active && user?.uid !== uid) {
+            active = false;
+            status.textContent = "Conta desconectada. Reconecte para enviar seu progresso.";
+            label();
+          }
+        });
+      }
       if (manual) {
         const provider = new api.GoogleAuthProvider();
         provider.setCustomParameters({prompt:"select_account"});
@@ -66,8 +120,14 @@ export function cloud(state: FarmState) {
           const other = parse(data.save);
           if (!other || !Number.isSafeInteger(data.version)) throw Error("invalid");
           version = data.version;
-          if (confirm("Abrir a fazenda da nuvem (dia " + other.day + ")? A atual (dia " + state.day + ") ficará guardada neste aparelho. Cancele para manter a atual.")) {
-            localStorage.setItem(key + "-backup-" + state.farmId, JSON.stringify(state));
+          const older = other.day < state.day;
+          if (confirm((older ? "⚠ A nuvem está atrasada! " : "") +
+            "Google (" + auth.currentUser.email + ") " + summary(other) +
+            ". Neste aparelho " + summary(state) + ". Abrir a nuvem? Cancele para manter a local.")) {
+            if (older && !confirm("Voltar do dia " + state.day + " para o dia " + other.day + "?")) {
+              status.textContent = "Mantida a partida local."; return;
+            }
+            backup();
             localStorage.setItem(key, JSON.stringify({uid, version, farm: other.farmId}));
             if (!save(other)) { localStorage.removeItem(key); throw Error("storage"); }
             location.reload();
@@ -87,13 +147,17 @@ export function cloud(state: FarmState) {
             throw Error("conflict");
           tx.set(ref, {save: raw, version: version + 1, updated: fs.serverTimestamp()});
         });
+        if (auth.currentUser?.uid !== uid || (!manual && !active)) throw Error("account");
         version++;
+        sent = Date.now();
         last = raw;
         remember();
       }
+      failed = false;
       active = true;
-      status.textContent = "☁️ Sincronizado · " + auth.currentUser.email;
+      status.textContent = (raw === JSON.stringify(state) ? "☁️ Sincronizado · " : "Envio pendente · ") + auth.currentUser.email;
     } catch (e: any) {
+      failed = true;
       const conflict = e.message === "conflict";
       if (conflict || e.message === "account") {
         active = false;
@@ -105,8 +169,10 @@ export function cloud(state: FarmState) {
   }
   button.onclick = async () => {
     if (!active) return sync(true);
+    if (!confirm("Desconectar o Google e pausar os envios?")) return;
     localStorage.removeItem(key);
     active = false;
+    sent = 0;
     label();
     status.textContent = "A fazenda continua neste aparelho.";
     await api.signOut(auth);
@@ -116,13 +182,17 @@ export function cloud(state: FarmState) {
     if (link?.farm === state.farmId && link.uid && Number.isSafeInteger(link.version)) {
       uid = link.uid;
       version = link.version;
+      sent = Number(link.sent) || 0;
       active = true;
     }
   } catch { /* Local only */ }
   label();
   void sync();
   document.getElementById("saveNow")!.addEventListener("click", () => void sync());
-  setInterval(() => void sync(), 30000);
+  setInterval(() => void sync(), 15000);
+  setInterval(show, 2000);
+  window.addEventListener("offline", () => { status.textContent = "Offline · envio pausado"; show(); });
+  window.addEventListener("pagehide", () => void sync());
   window.addEventListener("online", () => void sync());
   document.addEventListener("visibilitychange", () => void sync());
 }

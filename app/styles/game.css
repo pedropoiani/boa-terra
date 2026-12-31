@@ -941,3 +941,16 @@ dialog[open]::backdrop {
 #luckPurse { position: relative; display: inline-block; }
 #rushPlot { width: 100%; min-height: 46px; margin: 8px 0 0; background: #d3efb4; color: #194936; }
 #rushPlot:disabled { background: #e6eadb; color: #596448; box-shadow: none; }
+
+#syncBadge {
+  position: absolute;
+  right: calc(var(--edge) + 56px);
+  top: calc(var(--top) + 106px);
+  min-height: 38px;
+  padding: 5px 9px;
+  background: #164530ee;
+  color: white;
+  font-size: 12px;
+  border-radius: 20px;
+}
+#syncBadge[data-alert="true"] { background: #983613; }

@@ -238,6 +238,7 @@ export function createView(
     clock.value = t;
     phase += (daytime(s) - phase) * (1 - Math.exp(-dt * 1.8));
     const mood = air.step(dt, t, phase, today, quality.level.rain);
+    sound.weather(mood.rain, mood.bolt ?? -1);
     breeze.value = 1 + 0.35 * mood.cloud + 0.7 * mood.rain;
     const night = light.set(phase, t, mood);
     animals.forEach((a, i) => {
@@ -361,4 +362,3 @@ export function createView(
   }).observe(canvas);
   return farm;
 }
-
