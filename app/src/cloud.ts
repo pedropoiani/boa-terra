@@ -31,6 +31,7 @@ export function cloud(state: FarmState) {
       return;
     }
     busy = true;
+    status.textContent = manual ? "Conectando ao Google…" : "Sincronizando…";
     label();
     try {
       if (!auth) {
@@ -72,8 +73,8 @@ export function cloud(state: FarmState) {
             location.reload();
             return;
           }
-          if (!confirm("Substituir a fazenda da nuvem pela deste aparelho?")) return;
-        } else if (!confirm("Salvar a fazenda atual na conta " + auth.currentUser.email + "?")) return;
+          if (!confirm("Substituir a fazenda da nuvem pela deste aparelho?")) { status.textContent = "Mantida a partida local."; return; }
+        } else if (!confirm("Salvar a fazenda atual na conta " + auth.currentUser.email + "?")) { status.textContent = "Mantida a partida local."; return; }
         last = "";
       }
       const raw = JSON.stringify(state);
@@ -120,6 +121,7 @@ export function cloud(state: FarmState) {
   } catch { /* Local only */ }
   label();
   void sync();
+  document.getElementById("saveNow")!.addEventListener("click", () => void sync());
   setInterval(() => void sync(), 30000);
   window.addEventListener("online", () => void sync());
   document.addEventListener("visibilitychange", () => void sync());
