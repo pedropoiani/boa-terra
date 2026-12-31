@@ -22,7 +22,11 @@ const tabs = [
   ["🐟", "Lago", "Alimente os peixes por 2 dias e depois pesque."],
   ["🛒", "Loja", "Terrenos, sementes, animais e melhorias."],
   ["🪙", "Mercado", "Reserve trigo para os animais e os peixes."],
-  ["🎁", "Missões", "Cada nível rende 10 moedas e mais energia."],
+  [
+    "🎁",
+    "Missões",
+    "Cada nível rende 10 moedas. A cada 5, também 5 sementes de morango.",
+  ],
 ];
 interface Card {
   icon: string;
@@ -67,8 +71,16 @@ export function interfaceFor(
       return btn;
     });
   }
-  const dock = tabButtons($("dock")),
-    heads = tabButtons($("tabs"));
+  const heads = tabButtons($("tabs"));
+  $("menu").onclick = () => open(0);
+  $("shop").onclick = () => open(2);
+  $("sell").onclick = () => open(3);
+  function planting(show: boolean) {
+    $("planting").hidden = !show;
+    $("plant").setAttribute("aria-expanded", String(show));
+  }
+  $("plant").onclick = () => planting($("planting").hidden);
+  $("build").addEventListener("click", () => planting(false));
 
   function heading(text: string) {
     const el = document.createElement("h3");
@@ -330,6 +342,23 @@ export function interfaceFor(
       detail: "Colher e pescar +10 XP · Alimentar animais +5 XP",
       bar: (s.xp % 50) / 50,
     });
+    const next = level(s) + 1;
+    card({
+      icon: "🏅",
+      title: "Próximo nível · " + next,
+      detail:
+        "Faltam " +
+        (50 - (s.xp % 50)) +
+        " XP · +10 moedas" +
+        (next <= 11 ? ", +2 de energia" : "") +
+        (next === 2
+          ? " e pacote de milho na loja"
+          : next === 3
+            ? " e pacote de morango na loja"
+            : next % 5 === 0
+              ? " e 5 sementes de morango"
+              : ""),
+    });
     card({
       icon: "🔁",
       title: "Meta recorrente · " + (s.harvest % 10) + "/10",
@@ -371,8 +400,8 @@ export function interfaceFor(
   function update() {
     const max = maxEnergy(s);
     $("cash").textContent = "🪙 " + s.money;
-    $("day").textContent = "Dia " + s.day + " · " + period(s);
-    $("power").textContent = "⚡ " + s.energy + "/" + max;
+    $("day").textContent = "Dia " + s.day;
+    $("power").textContent = "⚡ " + s.energy + "/" + max + " · " + period(s);
     $("charge").style.width = (s.energy / max) * 100 + "%";
     $("energy").setAttribute("aria-valuenow", String(s.energy));
     $("energy").setAttribute("aria-valuemax", String(max));
@@ -382,7 +411,12 @@ export function interfaceFor(
       (m) => !s.claimed.includes(m.id) && s[m.key] >= m.target,
     ).length;
     $("goal").textContent =
-      "Nível " + level(s) + " · " + (s.xp % 50) + "/50 XP";
+      "Nível " +
+      level(s) +
+      " · " +
+      (s.xp % 50) +
+      "/50 XP" +
+      (ready ? " 🎁 " + ready : "");
     $("goal").style.setProperty("--xp", (s.xp % 50) * 2 + "%");
     // Bolinha nos menus em que há algo pronto para fazer agora.
     const fishing =
@@ -399,8 +433,10 @@ export function interfaceFor(
       false,
       ready > 0,
     ];
-    for (const list of [dock, heads])
-      list.forEach((el, i) => el.classList.toggle("alert", alerts[i]));
+    heads.forEach((el, i) => el.classList.toggle("alert", alerts[i]));
+    // O lago é uma aba de Cuidados, então o aviso dele aparece no mesmo botão.
+    $("menu").classList.toggle("alert", alerts[0] || alerts[1]);
+    $("sell").title = "Mercado · " + total() + " moedas em estoque";
     $("buy").textContent =
       s.land < 16 ? "+ Terreno · 🪙 " + price() : "16 terrenos";
     ($("buy") as HTMLButtonElement).disabled =
@@ -420,6 +456,8 @@ export function interfaceFor(
         btn.setAttribute("aria-pressed", String(i === selected));
         btn.onclick = () => {
           selected = i;
+          planting(false);
+          $("plant").querySelector("i")!.textContent = icon;
           say("Toque na terra para plantar " + name.toLowerCase());
           update();
         };
@@ -433,9 +471,7 @@ export function interfaceFor(
       " · " +
       s.stock[selected] +
       " no celeiro";
-    $("saved").textContent = sync()
-      ? "✓ Salvo"
-      : "Só nesta sessão";
+    $("saved").textContent = sync() ? "✓ Salvo" : "Só nesta sessão";
     if (panel.open) menu();
   }
   function run(fn: () => string | undefined) {

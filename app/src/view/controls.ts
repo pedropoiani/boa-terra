@@ -13,6 +13,7 @@ export function controls(
   draw: () => void,
   build: { active: () => boolean; tap: (x: number, z: number) => boolean },
 ) {
+  $("hint").textContent = gestures;
   let angle = 0.53,
     tilt = 0.78,
     zoom = 1;

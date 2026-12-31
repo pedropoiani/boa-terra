@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.7.0
+# Boa Terra 3D · 0.8.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -44,7 +44,7 @@ O adaptador local createFarm envia comandos serializáveis para applyCommand em 
 
 Para o futuro servidor, autentique o jogador, confira o acesso à fazenda e valide o formato do comando. Carregue o estado confiável, aplique o comando e persista com comparação atômica da revisão. Em conflito, devolva o estado atualizado. O ID local não autentica ninguém. Ainda não há servidor, sincronização de abas ou contas online.
 
-## Dia, energia e lago na versão 0.7
+## Dia, energia e lago na versão 0.8
 
 Plantar, colher, regar, alimentar, pescar e colher maçãs gastam energia (effort em catalog.ts). Vender, comprar e construir não gastam. O máximo é 20 no nível 1 e cresce 2 por nível até 40. A hora do dia vem da energia restante (daytime em economy.ts), sem relógio. Dormir envia o comando advance, que vira o dia e recarrega a energia. Partidas antigas recebem a energia cheia do seu nível.
 
