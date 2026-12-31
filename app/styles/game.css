@@ -204,7 +204,7 @@ footer:has(#builder:not([hidden])) > :not(#builder) {
 #energy {
   position: absolute;
   left: var(--edge);
-  top: calc(var(--top) + 54px);
+  top: calc(var(--top) + 110px);
   overflow: hidden;
   background: #164530df;
   color: white;
@@ -864,3 +864,55 @@ dialog[open]::backdrop {
 #confirmPlot { width: 100%; min-height: 48px; font-size: 16px; }
 #plotMenu p { margin: 10px 0; line-height: 1.45; }
 #confirmPlot:disabled { background: #d8dfd4; color: #485c50; box-shadow: none; }
+
+/* Ficha da planta */
+.crop { grid-column: 1 / -1; padding: 10px 12px; border-radius: 16px; background: #fffdf5; }
+.crop .bar { height: 10px; margin: 0 0 8px; }
+.crop .row { min-height: 30px; font-size: 13px; }
+.crop b { text-align: right; }
+#plotDetail:empty { display: none; }
+
+/* Relógio da fazenda */
+#clock {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--top) + 54px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 5px;
+  background: #164530df;
+  color: white;
+  box-shadow: none;
+  border-radius: 26px;
+  text-align: left;
+  line-height: 1.15;
+}
+#time { font-size: 17px; font-variant-numeric: tabular-nums; }
+#clock small { font-size: 11px; }
+#face {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border: 3px solid #ffcf53;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #194936 2.5px, transparent 3px),
+    linear-gradient(#194936, #194936) 50% 1px / 2px 4px no-repeat,
+    linear-gradient(#194936, #194936) 50% calc(100% - 1px) / 2px 4px no-repeat,
+    linear-gradient(#194936, #194936) 1px 50% / 4px 2px no-repeat,
+    linear-gradient(#194936, #194936) calc(100% - 1px) 50% / 4px 2px no-repeat,
+    #fff9e9;
+}
+#face b {
+  position: absolute;
+  left: calc(50% - 1.5px);
+  bottom: 50%;
+  width: 3px;
+  height: 9px;
+  border-radius: 3px;
+  background: #194936;
+  transform-origin: 50% 100%;
+  transition: transform 0.8s ease-out;
+}
+#face #minuteHand { left: calc(50% - 1px); width: 2px; height: 13px; background: #c93a22; }

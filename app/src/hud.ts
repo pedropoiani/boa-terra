@@ -1,6 +1,6 @@
 import type { FarmState, Lookup } from "./types";
 import { skies, weather } from "./weather";
-import { level, maxEnergy, missions, period } from "./economy";
+import { level, maxEnergy, minutes, missions, period } from "./economy";
 
 // Nível, dinheiro e energia desenhados sobre a fazenda, com os efeitos de ganho.
 export function hud(s: FarmState, $: Lookup) {
@@ -10,6 +10,7 @@ export function hud(s: FarmState, $: Lookup) {
     shown = s.money,
     rank = level(s),
     frame = 0;
+  const firstDay = s.day;
   function pulse(el: HTMLElement, name: string) {
     el.classList.remove(name);
     // Ler a largura reinicia a animação quando os ganhos são seguidos.
@@ -61,8 +62,22 @@ export function hud(s: FarmState, $: Lookup) {
     );
     $("gift").hidden = !ready;
     $("gift").textContent = "🎁 " + ready;
+    const clock = minutes(s),
+      time = [clock / 60, clock % 60]
+        .map((n) => String(Math.floor(n)).padStart(2, "0"))
+        .join(":"),
+      // Contar os dias faz os ponteiros andarem sempre para a frente.
+      turned = (s.day - firstDay) * 1440 + clock;
+    $("hourHand").style.transform = `rotate(${turned / 2}deg)`;
+    $("minuteHand").style.transform = `rotate(${turned * 6}deg)`;
+    $("time").textContent = time;
+    $("period").textContent = period(s);
+    $("clock").setAttribute(
+      "aria-label",
+      `Relógio da fazenda: ${time}, ${period(s)}, dia ${s.day}`,
+    );
     $("day").textContent = skies[weather(s)][1] + " Dia " + s.day + " ·";
-    $("power").textContent = "⚡ " + s.energy + "/" + max + " · " + period(s);
+    $("power").textContent = "⚡ " + s.energy + "/" + max;
     $("charge").style.width = (s.energy / max) * 100 + "%";
     $("energy").setAttribute("aria-valuenow", String(s.energy));
     $("energy").setAttribute("aria-valuemax", String(max));

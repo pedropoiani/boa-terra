@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { restore } from "../app/src/storage.ts";
 import { createFarm } from "../app/src/farm.ts";
-import { daytime, maxEnergy } from "../app/src/economy.ts";
+import { daytime, maxEnergy, minutes, period } from "../app/src/economy.ts";
 import {
   available,
   clear,
@@ -126,4 +126,19 @@ test("Peças salvas onde o lago cresceu são levadas para um lugar livre", () =>
   assert.notDeepEqual(s.layout[6], layout[6]);
   assert.deepEqual(s.layout[7], layout[7]);
   assert.equal(layout[6].x, 9);
+});
+test("O relógio vai das 6h às 22h junto com o período do dia", () => {
+  const s = restore();
+  assert.equal(minutes(s), 6 * 60);
+  let last = 0;
+  for (s.energy = maxEnergy(s); s.energy >= 0; s.energy--) {
+    const now = minutes(s),
+      name = period(s);
+    assert.ok(now > last);
+    last = now;
+    const expected =
+      now < 720 ? "Manhã" : now < 1020 ? "Tarde" : now < 1140 ? "Entardecer" : "Noite";
+    assert.match(name, new RegExp(expected));
+  }
+  assert.equal(last, 22 * 60);
 });

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { restore, valid } from "../app/src/storage.ts";
-import { createFarm } from "../app/src/farm.ts";
+import { createFarm, harvestDay, sow } from "../app/src/farm.ts";
+import { crops } from "../app/src/catalog.ts";
 import { rains, weather } from "../app/src/weather.ts";
 import { governor, levels } from "../app/src/view/quality.ts";
 import { compact } from "../app/src/view/merge.ts";
@@ -112,3 +113,18 @@ for (const name of ["galinha", "vaca", "porco", "ovelha"])
       assert.ok(scene.getObjectByName(id), id);
     assert.equal(scene.getObjectByName("legLF").children.length, 2);
   });
+test("A previsão de colheita acerta com chuva, irrigação e tempo seco", () => {
+  for (const sprinkler of [false, true])
+    for (let day = 1; day < 40; day++)
+      for (let type = 0; type < 4; type++) {
+        const [s, g] = farmOn(day);
+        s.sprinkler = sprinkler;
+        s.fields[0] = sow(s, type);
+        const expected = harvestDay(s, s.fields[0]);
+        while (s.day - s.fields[0].start < crops[type][4]) {
+          assert.ok(s.day < expected);
+          g.advance();
+        }
+        assert.equal(s.day, expected);
+      }
+});

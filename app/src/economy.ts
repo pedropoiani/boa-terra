@@ -23,6 +23,23 @@ export function period(s: FarmState) {
         ? "🌇 Entardecer"
         : "🌙 Noite";
 }
+// Relógio da fazenda, em minutos desde a meia-noite: das 6h às 22h. Anda com a
+// energia, e cada trecho começa junto com o período correspondente.
+const hours = [
+  [0, 6],
+  [0.35, 12],
+  [0.65, 17],
+  [0.85, 19],
+  [1, 22],
+];
+export function minutes(s: FarmState) {
+  const t = daytime(s);
+  let i = 0;
+  while (i < hours.length - 2 && t >= hours[i + 1][0]) i++;
+  const [from, start] = hours[i],
+    [to, end] = hours[i + 1];
+  return Math.floor(60 * (start + ((end - start) * (t - from)) / (to - from)));
+}
 export const missions = [
   {
     id: "first",

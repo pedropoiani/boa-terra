@@ -11,6 +11,24 @@ import {
 } from "./catalog";
 import { rains } from "./weather";
 import { claim, level, maxEnergy, pack, sellProduct } from "./economy";
+type Field = NonNullable<FarmState["fields"][number]>;
+// Na chuva a muda já nasce regada. O trigo leva só um dia e não adianta.
+export const sow = (s: FarmState, type: number): Field => ({
+  type,
+  start: s.day - Number(rains(s) && crops[type][4] > 1),
+});
+// Dia em que a planta estará pronta, contando a irrigação e as próximas chuvas.
+// Repete as regas de advance. Regar à mão adianta esse dia.
+export function harvestDay(s: FarmState, { type, start }: Field) {
+  const days = crops[type][4];
+  let day = s.day;
+  while (day - start < days) {
+    day++;
+    if (s.sprinkler && day - start < days) start--;
+    if (rains({ farmId: s.farmId, day }) && day - start < days) start--;
+  }
+  return day;
+}
 function rules(s: FarmState) {
   const price = () => 50 + 30 * (s.land - 9);
   const total = () =>
@@ -122,7 +140,7 @@ function rules(s: FarmState) {
       s.stock[t]++;
       s.harvest++;
       s.xp += 10;
-      say(c[1] + " Colheita guardada no celeiro!");
+      say(c[1] + " " + c[0] + " no celeiro!");
       if (s.harvest % 10 === 0) {
         s.quests++;
         s.money += 30;
@@ -135,15 +153,13 @@ function rules(s: FarmState) {
       s.energy -= effort.plot;
       if (s.seeds[t]) s.seeds[t]--;
       else s.money -= c[2];
-      // Na chuva a muda já nasce regada. O trigo leva só um dia e não adianta.
-      const wet = rains(s) && c[4] > 1;
-      const start = s.day - (wet ? 1 : 0);
-      s.fields[i] = { type: t, start };
+      const field = sow(s, t);
+      s.fields[i] = field;
       say(
         c[0] +
           " · colha no dia " +
-          (start + c[4]) +
-          (wet ? " · 🌧️ a chuva adiantou" : ""),
+          harvestDay(s, field) +
+          (field.start < s.day ? " · 🌧️ a chuva adiantou" : ""),
       );
     }
     return message;
@@ -169,7 +185,7 @@ function rules(s: FarmState) {
       (f) => f && s.day - f.start >= crops[f.type][4],
     ).length;
     return n
-      ? news + n + " prontos! Toque na base da planta para colher."
+      ? news + n + " prontos! Toque na planta para colher."
       : news + "Dia " + s.day + " · toque na terra para plantar";
   }
   function sell() {

@@ -13,6 +13,11 @@ import { lakeShape, zones } from "../layout";
 import { landscape } from "./landscape";
 import { loadModels } from "./models";
 import { controls } from "./controls";
+// Posição dos pés de planta em cada terreno, em x e em z.
+const stems = [
+  [-0.55, 0, 0.55],
+  [-0.48, 0.37],
+];
 export function createView(
   canvas: HTMLCanvasElement,
   s: FarmState,
@@ -152,8 +157,41 @@ export function createView(
   });
   const [treeX, treeZ] = zones.orchard;
   const crown = new T.Vector3(treeX, 2, treeZ);
-  function spot(ray: T.Ray, { x, z }: T.Vector3): Target | undefined {
+  // Planta sob o dedo. Sem isso, tocar na copa acertaria o terreno de trás.
+  const foot = new T.Vector3(),
+    top = new T.Vector3(),
+    hit = new T.Vector3();
+  function touched(ray: T.Ray, limit: number) {
+    let found: number | undefined;
+    const test = (i: number, x: number, z: number, y: number, h: number) => {
+      const gap = ray.distanceSqToSegment(
+          foot.set(x, y, z),
+          top.set(x, y + h, z),
+          hit,
+        ),
+        far = hit.distanceTo(ray.origin);
+      if (gap < 0.0625 && far < limit) {
+        limit = far;
+        found = i;
+      }
+    };
+    s.fields.forEach((f, i) => {
+      if (!f) return;
+      const x = (i % 4) * 2 - 3,
+        z = Math.floor(i / 4) * 2 - 3,
+        p = Math.min(1, (s.day - f.start) / crops[f.type][4]);
+      for (const a of stems[0])
+        for (const b of stems[1]) test(i, x + a, z + b, 0.27, 0.21 + p * 0.58);
+      // A moeda sobre a planta pronta também vale.
+      if (p === 1) test(i, x, z, 1.6, 0.12);
+    });
+    return found;
+  }
+  function spot(ray: T.Ray, ground: T.Vector3): Target | undefined {
+    const { x, z } = ground;
     if (s.orchard && ray.distanceToPoint(crown) < 1.35) return "tree";
+    const plant = touched(ray, ray.origin.distanceTo(ground));
+    if (plant !== undefined) return plant;
     const lake = lakeShape(s.lake);
     if (Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 1.15)
       return "lake";
@@ -254,8 +292,8 @@ export function createView(
       let t = f.type,
         p = Math.min(1, (s.day - f.start) / crops[t][4]),
         h = 0.21 + p * 0.58;
-      for (let a of [-0.55, 0, 0.55])
-        for (let b of [-0.48, 0.37]) {
+      for (let a of stems[0])
+        for (let b of stems[1]) {
           let X = x + a,
             Z = z + b;
           B(0x488836, X, 0.27 + h / 2, Z, 0.065, h, 0.065);

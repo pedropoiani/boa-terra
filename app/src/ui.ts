@@ -17,6 +17,7 @@ import {
   products,
 } from "./economy";
 import { rains, skies, weather } from "./weather";
+import { harvestDay, sow } from "./farm";
 import { hud } from "./hud";
 const tabs = [
   ["🐔", "Cuidados", "Alimente os animais e cuide da lavoura."],
@@ -83,15 +84,14 @@ export function interfaceFor(
     let seed = selected;
     function preview(i: number) {
       seed = i;
-      const [name, icon, cost, sale, days] = crops[i];
-      const harvestDay = s.day + days - Number(rains(s) && days > 1);
+      const [name, icon, cost, sale] = crops[i];
       const short = !s.seeds[i] && s.money < cost;
       confirmPlot.disabled = short || s.energy < effort.plot;
       confirmPlot.textContent = "Plantar " + icon + " " + name;
       $("plotDetail").textContent = s.energy < effort.plot
         ? "Durma para recuperar energia."
         : short ? "Faltam " + (cost - s.money) + " moedas. O trigo é grátis."
-        : "Colheita no dia " + harvestDay + " · Venda por 🪙 " + sale + " · Custo ⚡ " + effort.plot;
+        : "Colheita no dia " + harvestDay(s, sow(s, i)) + " · Venda por 🪙 " + sale + " · Custo ⚡ " + effort.plot;
       Array.from(choices.children).forEach((el, j) =>
         el.setAttribute("aria-pressed", String(i === j)));
     }
@@ -111,6 +111,82 @@ export function interfaceFor(
       plotMenu.close();
       run(() => game.plot(index, seed));
     };
+  }
+  // Mostra o que está plantado: quanto cresceu, quando colher e quanto vale.
+  function showCrop(index: number) {
+    const field = s.fields[index];
+    if (!field) return;
+    planting(false);
+    const [name, icon, , sale, days] = crops[field.type];
+    const grown = Math.min(days, s.day - field.start),
+      ready = grown === days,
+      wait = harvestDay(s, field) - s.day,
+      wet = s.water === s.day || s.sprinkler,
+      need = ready ? effort.plot : effort.water;
+    $("plotTitle").textContent = icon + " " + name;
+    $("plotBalance").textContent =
+      "Terreno " + (index + 1) + " · Dia " + s.day + " · ⚡ " + s.energy;
+    const box = document.createElement("div"),
+      track = document.createElement("div");
+    box.className = "crop";
+    track.className = "bar";
+    track.style.setProperty("--p", (grown / days) * 100 + "%");
+    box.append(track);
+    for (const [label, value] of [
+      ["Crescimento", grown + " de " + days + (days === 1 ? " dia" : " dias")],
+      [
+        "Colheita",
+        ready
+          ? "✅ Pronta!"
+          : (wait === 1 ? "Amanhã" : "Em " + wait + " dias") +
+            ", no dia " +
+            (s.day + wait),
+      ],
+      [
+        "Rega",
+        ready
+          ? "Não precisa mais"
+          : s.water === s.day && rains(s)
+            ? "🌧️ A chuva já regou hoje"
+            : s.sprinkler
+              ? "💦 Automática ao amanhecer"
+              : wet
+                ? "💧 Lavoura regada hoje"
+                : "Ainda não regada hoje",
+      ],
+      ["Venda", "🪙 " + sale],
+      ["No celeiro", "×" + s.stock[field.type]],
+    ]) {
+      const row = document.createElement("div"),
+        strong = document.createElement("b");
+      row.className = "row";
+      strong.textContent = value;
+      row.append(label, strong);
+      box.append(row);
+    }
+    $("varieties").replaceChildren(box);
+    const act = ready || !wet,
+      tired = act && s.energy < need;
+    $("plotDetail").textContent = tired
+      ? "Durma para recuperar energia."
+      : !ready && !wet
+        ? "Regar adianta toda a lavoura em 1 dia."
+        : "";
+    confirmPlot.disabled = tired;
+    confirmPlot.textContent = ready
+      ? "Colher · ⚡ " + need
+      : wet
+        ? "Voltar à fazenda"
+        : "💧 Regar a lavoura · ⚡ " + need;
+    confirmPlot.onclick = () => {
+      if (ready || wet) plotMenu.close();
+      if (ready) run(() => game.plot(index, selected));
+      else if (!wet) {
+        run(game.irrigate);
+        showCrop(index);
+      }
+    };
+    if (!plotMenu.open) plotMenu.showModal();
   }
   function open(i: number) {
     tab = i;
@@ -546,6 +622,8 @@ export function interfaceFor(
     if (message) say(message);
     update();
   }
+  $("clock").onclick = () =>
+    say("O relógio anda conforme você trabalha. Durma para começar outro dia.");
   $("goal").onclick = () => open(4);
   $("buy").onclick = () => run(game.expand);
   // Salva o novo dia logo que a tela escurece, antes de amanhecer.
@@ -570,7 +648,16 @@ export function interfaceFor(
     if (target === "tree") run(game.pick);
     else if (target === "lake")
       run(s.fishGrowth >= fishDays ? game.fish : game.feedFish);
-    else if (!s.fields[target]) choosePlot(target);
-    else run(() => game.plot(target, selected));
+    else {
+      const field = s.fields[target];
+      if (!field) choosePlot(target);
+      // Pronta, a planta é colhida no toque. Crescendo ou sem energia, abre a ficha.
+      else if (
+        s.day - field.start >= crops[field.type][4] &&
+        s.energy >= effort.plot
+      )
+        run(() => game.plot(target, selected));
+      else showCrop(target);
+    }
   };
 }

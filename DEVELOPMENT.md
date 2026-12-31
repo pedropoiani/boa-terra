@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.10.1
+# Boa Terra 3D · 0.10.2
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -46,7 +46,7 @@ Para o futuro servidor, autentique o jogador, confira o acesso à fazenda e vali
 
 ## Dia, energia e lago na versão 0.8
 
-Plantar, colher, regar, alimentar, pescar e colher maçãs gastam energia (effort em catalog.ts). Vender, comprar e construir não gastam. O máximo é 20 no nível 1 e cresce 2 por nível até 40. A hora do dia vem da energia restante (daytime em economy.ts), sem relógio. Dormir envia o comando advance, que vira o dia e recarrega a energia. Partidas antigas recebem a energia cheia do seu nível.
+Plantar, colher, regar, alimentar, pescar e colher maçãs gastam energia (effort em catalog.ts). Vender, comprar e construir não gastam. O máximo é 20 no nível 1 e cresce 2 por nível até 40. A hora do dia vem da energia restante (daytime em economy.ts), sem depender do relógio do aparelho. Dormir envia o comando advance, que vira o dia e recarrega a energia. Partidas antigas recebem a energia cheia do seu nível.
 
 A macieira guarda até 3 maçãs e precisa ser colhida. O cardume precisa de 2 dias alimentados para a pesca e espera sem perda quando não é alimentado. Os tamanhos, preços e rendimentos ficam em lakes. O peixe ocupa a posição 5 de extra.
 
@@ -73,6 +73,12 @@ Ao amanhecer com chuva ou tempestade, a lavoura avança um dia sem gastar energi
 A hora do dia continua vindo da energia. view/climate.ts desenha chuva, respingos, poças, nuvens e neblina, e devolve o clima do momento, que view/daylight.ts usa na luz. O relâmpago é um clarão único e suave, desligado quando o aparelho pede menos movimento. Os vidros de janela usam windowGlass e os lampiões lampGlass, ambos em view/build.ts.
 
 Os animais sorteiam o que fazer pelos pesos em view/animals.ts, um para tempo seco e outro para chuva. Deitar só abaixa o corpo: as patas continuam no lugar.
+
+## Ficha da planta e relógio na versão 0.10.2
+
+Tocar em uma planta crescendo abre a ficha dela (showCrop em ui.ts). A planta pronta continua sendo colhida no toque e só abre a ficha quando falta energia. harvestDay em farm.ts prevê o dia da colheita repetindo as regas de advance: ao mudar uma, mude a outra. O toque considera a altura das plantas (touched em view/scene.ts).
+
+O relógio mostra a hora da fazenda, das 6h às 22h (minutes em economy.ts). Ele anda com a energia gasta, junto com a luz do dia, e não com o tempo real.
 
 ## Desempenho na versão 0.10
 
