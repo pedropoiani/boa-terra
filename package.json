@@ -1,0 +1,10 @@
+{
+  "name": "boa-terra",
+  "version": "0.3.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8040 --bind 127.0.0.1"
+  }
+}

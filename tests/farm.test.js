@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { restore } from "../src/storage.js";
+import { createFarm } from "../src/farm.js";
+test("Trigo grátis permite recuperar saldo", () => {
+  const s = restore(),
+    game = createFarm(s);
+  s.money = 0;
+  game.plot(0, 1);
+  assert.equal(s.fields[0], null);
+  game.plot(0, 0);
+  game.advance();
+  game.plot(0, 0);
+  game.sell();
+  game.sell();
+  assert.equal(s.money, 5);
+});
+test("Rega só adianta uma vez por dia", () => {
+  const s = restore(),
+    game = createFarm(s);
+  game.plot(0, 1);
+  game.irrigate();
+  game.irrigate();
+  game.plot(0, 1);
+  assert.equal(s.stock[1], 0);
+  game.advance();
+  game.plot(0, 1);
+  assert.equal(s.stock[1], 1);
+});
+test("Dados anteriores mantêm estoque e terrenos", () => {
+  const s = restore({
+    stock: [2, 0, 0, 0],
+    land: 12,
+    fields: Array(16).fill(null),
+    money: 100,
+  });
+  const game = createFarm(s);
+  game.purchase(1);
+  game.purchase(1);
+  game.feed();
+  game.feed();
+  game.advance();
+  game.advance();
+  assert.deepEqual(s.extra, [1, 1, 0, 0, 0]);
+  assert.equal(s.money, 25);
+  assert.equal(s.land, 12);
+  assert.equal(s.stock[0], 1);
+  assert.deepEqual(restore(JSON.parse(JSON.stringify(s))), s);
+});
+test("Expansão respeita custo e limite", () => {
+  const s = restore(),
+    game = createFarm(s);
+  game.expand();
+  game.expand();
+  assert.equal(s.land, 10);
+  s.money = 5000;
+  for (let i = 0; i < 10; i++) game.expand();
+  assert.equal(s.land, 16);
+});
