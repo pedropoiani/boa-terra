@@ -97,10 +97,12 @@ export function animalMotion(node: Group, index: number) {
       action = "rest";
       visit++;
       // Às vezes emenda outro passeio, sem parar para comer.
-      habit = choose((wet ? soaked : habits)[index]);
+      const weights = (wet ? soaked : habits)[index];
+      // Depois de deitar, anda e faz outra coisa antes de deitar de novo.
+      habit = choose(habit === "sit" ? { ...weights, sit: 0 } : weights);
       duration =
         habit === "sit"
-          ? (bird ? 5 : 9) + Math.random() * 6
+          ? (bird ? 4 : 7) + Math.random() * 4
           : habit === "shake"
             ? 1.5
             : habit === "look"
@@ -111,10 +113,15 @@ export function animalMotion(node: Group, index: number) {
     const [x, z] = route[point];
     if (action === "rest") {
       action = "turn";
-      // Qualquer outro ponto do pasto, e na chuva com mais pressa.
-      point =
+      // Sorteia dois outros pontos do pasto e vai ao mais distante. Na chuva,
+      // com mais pressa.
+      const other = () =>
         (point + 1 + Math.floor(Math.random() * (route.length - 1))) %
         route.length;
+      const far = (i: number) => Math.hypot(route[i][0] - x, route[i][1] - z);
+      const a = other(),
+        b = other();
+      point = far(a) > far(b) ? a : b;
       cadence = stride * (wet ? 0.8 : 0.92 + Math.random() * 0.2);
       const [nx, nz] = route[point];
       const delta = Math.atan2(nx - x, nz - z) - yaw;

@@ -30,7 +30,8 @@ for (const [i, name] of [
     const pos = new Vector3();
     let distance = 0,
       lowest = Infinity;
-    for (let frame = 0; frame < 1200; frame++) {
+    // 80 s: cabe um descanso longo sem parecer um animal travado.
+    for (let frame = 0; frame < 2400; frame++) {
       pos.copy(animal.position);
       move(1 / 30);
       const { x, y, z } = animal.position;
