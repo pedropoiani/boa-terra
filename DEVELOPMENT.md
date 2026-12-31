@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.14.0
+# Boa Terra 3D · 0.15.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -101,6 +101,10 @@ Nos testes, use tests/clock.js para simular a passagem do tempo.
 Ovo, maçã, leite e peixe do celeiro recuperam energia pelo comando eat, com os pontos em snacks, em catalog.ts (cerca de 1 ⚡ a cada 3 moedas do preço de venda). Trigo, que é grátis, fica de fora para a energia não ser infinita. Ao subir de nível, os 2 pontos de espaço ganhos já vêm cheios; encher tudo a cada nível renderia energia sem fim. restIn em economy.ts diz quanto falta para chegar a um valor. Tocar na energia abre a seção dela em Cuidados.
 
 No modo de construção, arrastar uma peça a move e arrastar o chão gira a câmera. Um toque escolhe a peça ou leva a escolhida até o ponto. Ao soltar em lugar ocupado, a peça desliza até o ponto livre mais próximo em até 2 unidades (nearest em layout.ts); se não houver, fica vermelha. Confirmar mantém o modo aberto, e pegar outra peça confirma a anterior quando ela foi movida para um lugar livre.
+
+## Plantar arrastando na versão 0.15
+
+Arrastar uma semente da bandeja Plantar semeia cada terreno vazio por onde o dedo passa (app/src/sowing.ts). Plantas e terrenos à venda são ignorados, e a falta de energia ou de moedas encerra o gesto. O toque na semente e o toque na terra continuam funcionando como antes. update recria os botões da bandeja a cada plantio, por isso o gesto é capturado em #seeds, e não no botão.
 
 ## Desempenho na versão 0.10
 

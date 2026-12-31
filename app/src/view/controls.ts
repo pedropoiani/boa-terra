@@ -24,7 +24,7 @@ export function controls(
     tilt = 0.78,
     zoom = 1;
   // Raio do toque e o ponto do chão que ele atinge.
-  function aim(e: PointerEvent) {
+  function aim(e: { clientX: number; clientY: number }) {
     const r = canvas.getBoundingClientRect(),
       ray = new T.Raycaster(),
       v = new T.Vector3();
@@ -46,9 +46,13 @@ export function controls(
     if (build.tap(v)) return draw();
     const target = spot(ray, v);
     if (target !== undefined) return onTap(target);
-    if (Math.max(Math.abs(v.x), Math.abs(v.z)) >= 4) return;
-    const i = Math.floor((v.x + 4) / 2) + 4 * Math.floor((v.z + 4) / 2);
-    onTap(i);
+    const i = plot(v);
+    if (i !== undefined) onTap(i);
+  }
+  // Terreno em um ponto do chão.
+  function plot({ x, z }: T.Vector3) {
+    if (Math.max(Math.abs(x), Math.abs(z)) >= 4) return;
+    return Math.floor((x + 4) / 2) + 4 * Math.floor((z + 4) / 2);
   }
   function scale(k: number) {
     zoom = T.MathUtils.clamp(zoom * k, build.active() ? 0.9 : 0.55, 2.4);
@@ -134,5 +138,8 @@ export function controls(
     e.preventDefault();
     scale(Math.exp(-e.deltaY * 0.001));
   };
-  return () => ({ angle, tilt, zoom });
+  return {
+    read: () => ({ angle, tilt, zoom }),
+    plotAt: (p: { clientX: number; clientY: number }) => plot(aim(p).ground),
+  };
 }

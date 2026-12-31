@@ -37,6 +37,9 @@ export const sow = (s: FarmState, type: number, now = Date.now()): Field => ({
         (Number(s.sprinkler) + Number(s.water === s.day)),
     ),
 });
+// Terreno comprado e sem planta.
+export const vacant = (s: FarmState, i: number) =>
+  !s.fields[i] && (s.plotOrder ?? order).indexOf(i) < s.land;
 function water(s: FarmState, now: number) {
   s.fields.forEach((f) => {
     if (f && left(f, now)) f.start -= Math.round(growTime(f) * waterBoost);

@@ -26,7 +26,8 @@ import {
   span,
 } from "./economy";
 import { rains, skies, weather } from "./weather";
-import { grown, left, sow } from "./farm";
+import { grown, left, sow, vacant } from "./farm";
+import { sowing } from "./sowing";
 import { hud } from "./hud";
 const tabs = [
   ["🐔", "Cuidados", "Alimente os animais e cuide da lavoura."],
@@ -52,6 +53,7 @@ export function interfaceFor(
   game: ReturnType<typeof import("./farm").createFarm>,
   $: Lookup,
   sync: () => boolean,
+  plotAt: (p: { clientX: number; clientY: number }) => number | undefined,
 ) {
   let selected = 0,
     tab = 0,
@@ -130,8 +132,7 @@ export function interfaceFor(
       preview(seed);
     };
     confirmPlot.onclick = () => {
-      selected = seed;
-      $("plant").querySelector("i")!.textContent = crops[seed][1];
+      choose(seed);
       plotMenu.close();
       run(() => game.plot(index, seed));
     };
@@ -251,9 +252,38 @@ export function interfaceFor(
   $("sell").onclick = () => open(3);
   function planting(show: boolean) {
     $("planting").hidden = !show;
+    $("seeds").classList.toggle("enter", show);
     $("plant").setAttribute("aria-expanded", String(show));
   }
-  $("plant").onclick = () => planting($("planting").hidden);
+  function choose(seed: number) {
+    selected = seed;
+    $("plant").querySelector("i")!.textContent = crops[seed][1];
+  }
+  $("plant").onclick = () => {
+    const show = $("planting").hidden;
+    planting(show);
+    if (show) say("Arraste a semente até a terra e passe pelos terrenos");
+  };
+  sowing($, {
+    plotAt: (p) => {
+      const i = sleeping ? undefined : plotAt(p);
+      return i !== undefined && vacant(s, i) ? i : undefined;
+    },
+    choose: (seed) => {
+      choose(seed);
+      update();
+    },
+    plant: (index, seed) => {
+      run(() => game.plot(index, seed));
+      return !vacant(s, index);
+    },
+    done: (seed, planted) => {
+      const [name, icon] = crops[seed];
+      if (!planted) say("Arraste até um terreno vazio para plantar");
+      else if (planted > 1)
+        say(icon + " " + name + " em " + planted + " terrenos!");
+    },
+  });
   $("build").addEventListener("click", () => planting(false));
 
   function heading(text: string) {
@@ -720,6 +750,8 @@ export function interfaceFor(
       s.land < 16 ? "+ Terreno · 🪙 " + price() : "16 terrenos";
     ($("buy") as HTMLButtonElement).disabled =
       s.land === 16 || s.money < price();
+    // Os botões só entram animados ao abrir a bandeja, não a cada plantio.
+    $("seeds").classList.remove("enter");
     $("seeds").replaceChildren(
       ...crops.map(([name, icon, cost, , time], i) => {
         const btn = document.createElement("button"),
@@ -733,9 +765,8 @@ export function interfaceFor(
         btn.append(img, name, sub);
         btn.setAttribute("aria-pressed", String(i === selected));
         btn.onclick = () => {
-          selected = i;
+          choose(i);
           planting(false);
-          $("plant").querySelector("i")!.textContent = icon;
           say("Toque na terra para plantar " + name.toLowerCase());
           update();
         };

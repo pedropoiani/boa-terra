@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { restore } from "../app/src/storage.ts";
 import { timed } from "./clock.js";
+import { vacant } from "../app/src/farm.ts";
 test("Trigo grátis permite recuperar saldo", () => {
   const s = restore(),
     game = timed(s);
@@ -102,4 +103,15 @@ test("Compra no + preserva o canteiro escolhido e a expansão pela loja", () => 
   game.expand();
   assert.equal(s.land, 11);
   assert.equal(new Set(s.plotOrder).size, 16);
+});
+
+test("Só terreno comprado e vazio recebe a semente arrastada", () => {
+  const s = restore(), game = timed(s);
+  assert.ok(vacant(s, 0));
+  assert.equal(vacant(s, 15), false);
+  game.plot(0, 0);
+  assert.equal(vacant(s, 0), false);
+  s.money = 200;
+  game.expand(15);
+  assert.ok(vacant(s, 15));
 });

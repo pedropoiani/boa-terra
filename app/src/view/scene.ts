@@ -207,7 +207,7 @@ export function createView(
     if (Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 1.15)
       return "lake";
   }
-  const readCamera = controls(canvas, camera, $, onTap, spot, request, build);
+  const { read: readCamera, plotAt } = controls(canvas, camera, $, onTap, spot, request, build);
   const kit = { B, O, D, piece, cone, flush };
   const { tree, meadow } = landscape(kit);
   const lake = pond(scene);
@@ -360,5 +360,5 @@ export function createView(
     air.resize(canvas.clientWidth);
     draw();
   }).observe(canvas);
-  return farm;
+  return { render: farm, plotAt };
 }

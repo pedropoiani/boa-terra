@@ -702,7 +702,7 @@ button {
 #builder {
   animation: tray 0.25s ease-out;
 }
-#seeds button {
+#seeds.enter button {
   animation: card 0.3s backwards;
 }
 #tools.enter > .card {
@@ -954,3 +954,30 @@ dialog[open]::backdrop {
   border-radius: 20px;
 }
 #syncBadge[data-alert="true"] { background: #983613; }
+
+/* Semente arrastada da bandeja até a terra */
+#seeds button {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+#carried {
+  position: fixed;
+  left: -28px;
+  top: -28px;
+  z-index: 4;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #fff9e9;
+  border-radius: 50%;
+  background: #d8efaacc;
+  box-shadow: 0 4px 12px #15382b66;
+  font-size: 28px;
+  pointer-events: none;
+}
+#carried[hidden] { display: none; }
+#carried.stuck { background: #ff8b5ecc; filter: grayscale(0.6); }
