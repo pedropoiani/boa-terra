@@ -11,12 +11,11 @@ import {
 } from "./catalog";
 import {
   level,
-  maxEnergy,
   missions,
   packPrice,
-  period,
   products,
 } from "./economy";
+import { hud } from "./hud";
 const tabs = [
   ["🐔", "Cuidados", "Alimente os animais e cuide da lavoura."],
   ["🐟", "Lago", "Alimente os peixes por 2 dias e depois pesque."],
@@ -47,12 +46,17 @@ export function interfaceFor(
     sleeping = false,
     warned = false;
   const { price, total } = game;
+  const paint = hud(s, $);
   const panel = $("panel") as HTMLDialogElement;
   const say = (t: string) => ($("hint").textContent = t);
   function open(i: number) {
     tab = i;
     $("notice").textContent = "";
     menu();
+    // Os cartões só entram animados ao trocar de aba, não a cada compra.
+    $("tools").classList.remove("enter");
+    void $("tools").offsetWidth;
+    $("tools").classList.add("enter");
     if (!panel.open) panel.showModal();
     $("tools").scrollTop = 0;
   }
@@ -95,6 +99,7 @@ export function interfaceFor(
       sub = document.createElement("small"),
       actions = document.createElement("span");
     el.className = done ? "card done" : "card";
+    el.style.setProperty("--i", String(Math.min(8, $("tools").children.length)));
     img.textContent = icon;
     sub.textContent = detail;
     text.append(title, sub);
@@ -390,7 +395,6 @@ export function interfaceFor(
     const [icon, name, detail] = tabs[tab];
     $("title").textContent = icon + " " + name;
     $("stock").textContent = detail;
-    $("wallet").textContent = "🪙 " + s.money + "  ⚡ " + s.energy;
     heads.forEach((el, i) =>
       el.setAttribute("aria-pressed", String(i === tab)),
     );
@@ -399,26 +403,8 @@ export function interfaceFor(
   }
 
   function update() {
-    const max = maxEnergy(s);
-    $("cash").textContent = "🪙 " + s.money;
-    $("day").textContent = "Dia " + s.day;
-    $("power").textContent = "⚡ " + s.energy + "/" + max + " · " + period(s);
-    $("charge").style.width = (s.energy / max) * 100 + "%";
-    $("energy").setAttribute("aria-valuenow", String(s.energy));
-    $("energy").setAttribute("aria-valuemax", String(max));
-    $("energy").classList.toggle("low", s.energy <= max * 0.2);
+    const ready = paint();
     $("next").classList.toggle("ready", !s.energy);
-    const ready = missions.filter(
-      (m) => !s.claimed.includes(m.id) && s[m.key] >= m.target,
-    ).length;
-    $("goal").textContent =
-      "Nível " +
-      level(s) +
-      " · " +
-      (s.xp % 50) +
-      "/50 XP" +
-      (ready ? " 🎁 " + ready : "");
-    $("goal").style.setProperty("--xp", (s.xp % 50) * 2 + "%");
     // Bolinha nos menus em que há algo pronto para fazer agora.
     const fishing =
       s.fishGrowth >= fishDays
@@ -478,7 +464,10 @@ export function interfaceFor(
       warned = true;
       say("Não foi possível salvar. Guarde uma cópia no menu ☰.");
     }
-    if (panel.open) menu();
+    if (panel.open) {
+      $("tools").classList.remove("enter");
+      menu();
+    }
   }
   function run(fn: () => string | undefined) {
     const message = fn();

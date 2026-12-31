@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.8.0
+# Boa Terra 3D · 0.9.1
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -57,3 +57,9 @@ As áreas ocupadas ficam em zones, em app/src/layout.ts, usadas pela construçã
 ## Proteção das partidas
 
 storage.ts mantém três chaves: boaTerraV1 (partida), boaTerraV1-reserva (cópia renovada a cada dia do jogo e ao abrir) e boaTerraV1-danificada (original ilegível, guardado antes de ser substituído). valid confere cada campo. Ao acrescentar um campo a FarmState, inclua a regra dele ali, aceitando a ausência em partidas antigas. copies.ts salva, exporta e abre cópias em arquivo pelo menu ☰.
+
+## Informações na tela e efeitos na versão 0.9.1
+
+Não há mais cabeçalho. app/src/hud.ts escreve nível, dinheiro, dia e energia sobre a fazenda e dispara os efeitos de ganho, gasto e subida de nível. As animações ficam no fim de app/styles/game.css e são desligadas quando o aparelho pede menos movimento. Os cartões só entram animados ao abrir ou trocar de aba.
+
+As versões seguem subdividindo a 0.9 até a decisão de lançar a 1.0. O número aparece em package.json, package-lock.json e app/index.html.
