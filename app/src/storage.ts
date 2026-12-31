@@ -1,7 +1,9 @@
+import { initial } from "./layout";
 import type { FarmState } from "./types";
 const key = "boaTerraV1";
 export function restore(old?: Partial<FarmState>) {
   let s: FarmState = {
+    layout: initial(),
     extra: [0, 0, 0, 0, 0],
     pens: [true, false, false, false],
     fed: false,

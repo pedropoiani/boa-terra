@@ -1,26 +1,38 @@
 <!doctype html>
 <html lang="pt-BR">
-<script type="module" crossorigin src="./assets/index-B8WAgpMM.js"></script>
-<link rel="stylesheet" crossorigin href="./assets/index-O5u_FgUX.css">
+<script type="module" crossorigin src="./assets/index-CYV-R7Fe.js"></script>
+<link rel="stylesheet" crossorigin href="./assets/index-DVmlIFKQ.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>Boa Terra 3D</title>
   <header>
-    <strong>Boa Terra<small>FAZENDA • 0.4.0</small></strong
+    <strong>Boa Terra<small>FAZENDA • 0.5.0</small></strong
     ><span id="day"></span><b id="cash"></b>
   </header>
   <main>
     <canvas></canvas>
     <div id="goal"></div>
     <aside>
+      <button id="build" aria-label="Construir">🔨</button>
       <button id="plus">+</button><button id="minus">−</button
       ><button id="home" aria-label="Centralizar">⌂</button>
     </aside>
     <div id="hint">Arraste para girar · Pinça para zoom</div>
   </main>
   <footer>
+    <section id="builder" hidden>
+      <div class="row">
+        <select id="piece" aria-label="Construções"></select
+        ><button id="turn">↻ 90°</button>
+      </div>
+      <p id="valid"></p>
+      <div class="row">
+        <button id="cancel">Cancelar</button><button id="remove">Retirar</button
+        ><button id="place">Confirmar</button>
+      </div>
+    </section>
     <div class="row" id="seeds"></div>
     <div id="info"></div>
     <div class="row actions">

@@ -57,3 +57,25 @@ test("Expansão respeita custo e limite", () => {
   for (let i = 0; i < 10; i++) game.expand();
   assert.equal(s.land, 16);
 });
+import { initial, available } from "../app/src/layout.ts";
+test("Posições iniciais válidas e compatíveis com a partida anterior", () => {
+  const layout = initial();
+  layout.forEach((p, i) => assert.ok(available(layout, i, p), String(i)));
+  const old = restore();
+  delete old.layout;
+  assert.deepEqual(restore(old).layout, layout);
+});
+test("Construções respeitam lavoura, lago e outras peças", () => {
+  const layout = initial();
+  const fence = { kind: 6, x: 0, z: 0, r: 0 };
+  for (const [x, z] of [
+    [0, 0],
+    [6, 4],
+    [-1.5, -6.8],
+    [11, 0],
+  ])
+    assert.equal(available(layout, 6, { ...fence, x, z }), false);
+  assert.ok(available(layout, 6, { ...fence, x: -8, z: 6 }));
+  assert.equal(available(layout, 6, { ...fence, x: -9.5, z: 6 }), false);
+  assert.ok(available(layout, 6, { ...fence, x: -9.5, z: 6, r: 1 }));
+});

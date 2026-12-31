@@ -226,3 +226,35 @@ dialog h2 {
     font-size: 11px;
   }
 }
+footer:has(#builder:not([hidden])) > :not(#builder) {
+  display: none;
+}
+#builder {
+  text-align: center;
+  padding: 6px;
+}
+#builder select {
+  font: inherit;
+  background: white;
+  color: inherit;
+  border: 1px solid #bfceb0;
+  border-radius: 12px;
+  padding: 11px;
+  max-width: 70%;
+}
+#builder button {
+  padding: 12px 6px;
+}
+#builder #place {
+  background: #276144;
+  color: white;
+}
+#builder button:disabled {
+  opacity: 0.4;
+}
+#valid {
+  font-size: 13px;
+}
+#build {
+  background: #ffdb80;
+}

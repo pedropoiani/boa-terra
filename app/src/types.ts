@@ -1,4 +1,5 @@
 export interface FarmState {
+  layout: import("./layout").Item[];
   money: number;
   day: number;
   harvest: number;

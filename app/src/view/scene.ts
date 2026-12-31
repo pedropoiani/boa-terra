@@ -1,3 +1,4 @@
+import { construction } from "./build";
 import type { FarmState, Lookup } from "../types";
 import * as T from "three";
 import { crops, order } from "../catalog";
@@ -26,6 +27,40 @@ export function createView(
   const sun = new T.DirectionalLight(0xffefd4, 2.05);
   sun.position.set(-6, 12, 5);
   scene.add(sun);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, {
+    left: -13,
+    right: 13,
+    top: 13,
+    bottom: -13,
+    near: 0.2,
+    far: 36,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.bias = -0.00035;
+  const clock = { value: 0 };
+  const leaves = new T.MeshStandardMaterial({ roughness: 0.92 });
+  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+  for (const mat of [leaves, depth])
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.windTime = clock;
+      shader.vertexShader =
+        "uniform float windTime;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `
+ #include <begin_vertex>
+ vec3 origin=instanceMatrix[3].xyz;
+ float gust=sin(windTime*1.9+origin.x*.64+origin.z*.38);
+ transformed.x+=gust*(0.5+position.y)*.084;
+ `,
+        );
+    };
+
   const rounded = new T.BoxGeometry(1, 1, 1, 6, 6, 6);
   for (let i = 0; i < rounded.attributes.position.count; i++) {
     const p = new T.Vector3().fromBufferAttribute(
@@ -66,7 +101,14 @@ export function createView(
   function flush() {
     let group = new T.Group();
     for (const [g, list] of batches) {
-      const mesh = new T.InstancedMesh(g, material, list.length);
+      const mesh = new T.InstancedMesh(
+        g,
+        g === ball ? leaves : material,
+        list.length,
+      );
+      mesh.castShadow = g !== disc;
+      mesh.receiveShadow = true;
+      if (g === ball) mesh.customDepthMaterial = depth;
       list.forEach(([m, c], i) => {
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, c);
@@ -87,10 +129,11 @@ export function createView(
       ...a: [number, number, number, number, number, number, number, number?]
     ) => piece(disc, ...a);
 
-  const readCamera = controls(canvas, camera, $, onPlot, draw);
+  const { base, animals } = loadModels(scene);
+  const build = construction(scene, s, $, base);
+  const readCamera = controls(canvas, camera, $, onPlot, draw, build);
   const kit = { B, O, D, piece, cone, flush };
-  const tree = landscape(kit),
-    animals = loadModels(scene);
+  const tree = landscape(kit);
   const waves: T.Group[] = [];
   for (let j = 0; j < 4; j++) {
     O(0xbcfcff, 0, 0, 0, 0.53, 0.035, 0.1);
@@ -103,6 +146,7 @@ export function createView(
     if (ms - last < 65 || document.hidden) return;
     last = ms;
     let t = ms * 0.001;
+    clock.value = t;
     const light = 0.5 + 0.5 * Math.cos(t * 0.065);
     sun.intensity = 0.25 + 1.8 * light;
     sun.position.x = -6 + 4 * Math.sin(t * 0.065);
@@ -110,9 +154,38 @@ export function createView(
     sky.intensity = 1.05 + 0.75 * light;
     animals.forEach((a, i) => {
       a.visible = s.pens[Math.max(0, i - 1)];
-      a.rotation.y = Math.sin(t * 0.9 + i) * 0.74 + 0.45;
-      a.position.y = 0.045 * Math.abs(Math.sin(t * 4 + i));
-      if (i < 2) a.position.x = (i ? 3.5 : -5.6) + 0.56 * Math.sin(t + i);
+      if (!a.visible) return;
+      const phase = t * 1.15 + i * 2;
+      const step = t * 5 + i;
+      const stride = i < 2 ? 0.46 : 0.17;
+      a.position.x = [-5.6, 3.5, -2.4, 2.4, 5.8][i] + stride * Math.sin(phase);
+      a.rotation.y = 0.38 + Math.cos(phase) * 0.93;
+      a.position.y = 0.019 * Math.abs(Math.sin(step));
+      if (!a.children.length) return;
+      const head = a.getObjectByName("head");
+      if (head) {
+        head.rotation.x =
+          0.08 * Math.sin(step) +
+          0.59 * Math.pow(Math.max(0, Math.sin(phase)), 6);
+        head.rotation.y = 0.22 * Math.cos(phase);
+      }
+      const tail = a.getObjectByName("tail");
+      if (tail) tail.rotation.y = Math.sin(step * 1.3) * 0.72;
+      for (const side of ["L", "R"]) {
+        const sign = side === "R" ? 1 : -1;
+        const wing = a.getObjectByName("wing" + side);
+        if (wing) wing.rotation.z = sign * (0.24 + 0.21 * Math.sin(step * 1.7));
+        for (const end of ["F", "B"]) {
+          const leg = a.getObjectByName("leg" + side + end);
+          if (leg)
+            leg.rotation.x =
+              sign *
+              (end === "F" ? 1 : -1) *
+              Math.sin(step) *
+              0.45 *
+              Math.abs(Math.cos(phase));
+        }
+      }
     });
     waves.forEach((m, i) => (m.scale.x = 0.8 + 0.5 * Math.sin(t * 2 + i)));
     draw();
@@ -123,33 +196,15 @@ export function createView(
       scene.remove(plants);
       plants.children.forEach((m) => (m as T.InstancedMesh).dispose());
     }
-    for (let j = 0; j < 4; j++)
-      if (s.pens[j]) {
-        let x = [-6.1, -3.6, 3.5, 6.2][j],
-          z = [-0.5, 5.86, 5.9, -3.4][j];
-        B(
-          [0xf19432, 0xe55538, 0xec8d70, 0x58adb0][j],
-          x,
-          0.57,
-          z,
-          1.53,
-          1.12,
-          1.25,
-        );
-        B(0x633625, x, 0.4, z + 0.63, 0.74, 0.8, 0.06);
-        for (let k of [-1, 1]) {
-          B(0x326780, x + 0.42 * k, 1.27, z, 0.99, 0.19, 1.52, -k * 0.38);
-          B(0xffeaba, x + 0.44 * k, 0.43, z + 0.65, 0.09, 0.86, 0.08);
-        }
-      }
+    build.sync();
     if (s.orchard) {
-      tree(5.6, -4.7, 1.12);
+      tree(5.6, -5.2, 1.12);
       for (let i = 0; i < 8; i++)
         O(
           0xea3530,
           5.6 + Math.cos(i) * 0.83,
           2.1 + (i % 3) * 0.32,
-          -4.7 + Math.sin(i) * 0.83,
+          -5.2 + Math.sin(i) * 0.83,
           0.37,
           0.38,
           0.37,
@@ -216,11 +271,18 @@ export function createView(
     draw();
   }
   function draw() {
-    const { angle, tilt, zoom } = readCamera();
+    let { angle, tilt, zoom } = readCamera();
+    if (build.active()) {
+      angle -= 0.53;
+      tilt = Math.min(1.48, tilt + 0.55);
+      zoom = Math.max(0.9, zoom);
+    }
     let w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    const u = Math.max(12.1 / w, 10.6 / h) / zoom;
+    const u = build.active()
+      ? Math.max(22 / w, 22 / h) / zoom
+      : Math.max(13.4 / w, 10.6 / h) / zoom;
     Object.assign(camera, {
       left: (-w * u) / 2,
       right: (w * u) / 2,

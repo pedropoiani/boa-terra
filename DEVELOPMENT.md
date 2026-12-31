@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.4.0
+# Boa Terra 3D · 0.5.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -27,3 +27,9 @@ O comando opcional npm run models recria os seis originais a partir de scripts/m
 - view/controls.ts controla gestos e câmera. view/landscape.ts desenha o cenário. view/scene.ts coordena iluminação, animação e cultivos.
 
 Antes de publicar, confirme em tela estreita que a pinça e o arraste não plantam, venda uma colheita, recarregue e confira o saldo. Confira também os seis GLBs na aba de rede.
+
+## Construção e animação na versão 0.5
+
+O martelo abre a edição. Use o seletor para adicionar uma decoração ou mover uma peça. Toque no terreno, gire em passos de 90° e confirme. O encaixe usa um quarto de unidade. A rotação da câmera continua disponível. Apenas decorações podem ser retiradas. As seis posições de produção são reservadas mesmo antes da compra para que um abrigo futuro não apareça sobre outra peça.
+
+Em app/src/layout.ts, mantenha a ordem dos tipos e ajuste as dimensões ao substituir modelos. A lista layout é salva com a partida. A edição temporária fica em view/build.ts. A animação em view/scene.ts usa os pivôs locais head, tail, wingL, wingR e leg seguido por L ou R e F ou B. Preserve esses nomes ao editar no Blender. As sombras da vegetação e das plantas acompanham o mesmo deslocamento dos vértices usado no material visível.

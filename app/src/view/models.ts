@@ -20,7 +20,13 @@ export function loadModels(scene: Scene) {
         .then((g) => g.scene);
     cache.set(name, model);
     model
-      .then((m) => node.add(m.clone()))
+      .then((m) => {
+        const model = m.clone();
+        model.traverse((obj) => {
+          if ("isMesh" in obj) obj.castShadow = obj.receiveShadow = true;
+        });
+        node.add(model);
+      })
       .catch((error) => {
         console.error(name, error);
         document.getElementById("hint")!.textContent =
@@ -28,13 +34,15 @@ export function loadModels(scene: Scene) {
       });
     return node;
   }
-  place("celeiro", -1.5, -6.8);
-  place("silo", 1.5, -7);
-  return [
-    place("galinha", -5.5, 2, 0.45),
-    place("galinha", 3, -5.6, 0.45),
-    place("vaca", -2.55, 5.2, 0.88),
-    place("porco", 2.65, 5.35, 0.66),
-    place("ovelha", 5.7, -1.8, 0.69),
-  ];
+  const base = [place("celeiro", -1.5, -6.8), place("silo", 1.5, -7)];
+  return {
+    base,
+    animals: [
+      place("galinha", -5.5, 2, 0.57),
+      place("galinha", 3, -5.6, 0.57),
+      place("vaca", -2.55, 5.2, 0.94),
+      place("porco", 2.65, 5.35, 0.66),
+      place("ovelha", 5.7, -1.8, 0.69),
+    ],
+  };
 }

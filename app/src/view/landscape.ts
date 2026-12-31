@@ -41,7 +41,7 @@ export function landscape({
   }
   for (let i = 0; i < 65; i++) {
     let a = i * 2.4,
-      r = 10 + rand() * 9;
+      r = 15.5 + rand() * 9;
     tree(r * Math.sin(a), r * Math.cos(a), 0.6 + rand() * 0.7);
   }
   for (let j = 0; j < 25; j++) {
@@ -55,8 +55,8 @@ export function landscape({
     O([0xff7188, 0xffcd35, 0xfff3da][j % 3], x, 0.35, z, 0.23, 0.24, 0.24);
   }
   tree(-5.7, -4.7, 1);
-  tree(5.8, -4.8, 0.83);
-  tree(-6.8, 1, 0.78);
+
+  tree(-7.4, 1.8, 0.78);
   for (let j = -4; j <= 4; j++) {
     for (let x of [-4.55, 4.55]) B(0xc58a50, x, 0.4, j, 0.17, 0.8, 0.17);
   }
@@ -67,10 +67,10 @@ export function landscape({
   for (let i = 0; i < 5; i++)
     D(0x8eb944, 6 + Math.cos(i), 0.1, 4 + Math.sin(i), 0.42, 0.03, 0.38);
   B(0xe6bd78, 0, 0.012, 12, 2, 0.02, 16);
-  for (let x of [-2.9, 2.9])
+  for (let x of [-12, 12])
     for (let j = 0; j < 5; j++)
       B(0xe2a362, x + (0.45 * j - 1), 0.35, 6.6, 0.16, 0.72, 0.16);
-  for (let x of [-3, 3]) B(0xffde98, x, 0.45, 6.6, 2, 0.17, 0.13);
+  for (let x of [-12, 12]) B(0xffde98, x, 0.45, 6.6, 2, 0.17, 0.13);
   flush();
   return tree;
 }

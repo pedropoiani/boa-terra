@@ -6,6 +6,7 @@ export function controls(
   $: Lookup,
   onPlot: (i: number) => void,
   draw: () => void,
+  build: { active: () => boolean; tap: (x: number, z: number) => boolean },
 ) {
   let angle = 0.53,
     tilt = 0.78,
@@ -21,13 +22,17 @@ export function controls(
       ),
       camera,
     );
-    ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -0.24), v);
+    ray.ray.intersectPlane(
+      new T.Plane(new T.Vector3(0, 1, 0), build.active() ? 0 : -0.24),
+      v,
+    );
+    if (build.tap(v.x, v.z)) return;
     if (Math.max(Math.abs(v.x), Math.abs(v.z)) >= 4) return;
     const i = Math.floor((v.x + 4) / 2) + 4 * Math.floor((v.z + 4) / 2);
     onPlot(i);
   }
   function scale(k: number) {
-    zoom = T.MathUtils.clamp(zoom * k, 0.55, 2.4);
+    zoom = T.MathUtils.clamp(zoom * k, build.active() ? 0.9 : 0.55, 2.4);
     draw();
   }
   $("plus").onclick = () => scale(1.2);
