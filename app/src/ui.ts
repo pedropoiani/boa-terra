@@ -1,20 +1,26 @@
-import { species, goods, cost, crops } from "./catalog.js";
-export function interfaceFor(s, game, $, sync) {
+import type { FarmState, Lookup, Purchase } from "./types";
+import { species, goods, cost, crops } from "./catalog";
+export function interfaceFor(
+  s: FarmState,
+  game: ReturnType<typeof import("./farm").createFarm>,
+  $: Lookup,
+  sync: () => boolean,
+) {
   let selected = 0;
   const { price, total } = game;
-  const say = (t) => ($("hint").textContent = t);
+  const say = (t: string) => ($("hint").textContent = t);
   function menu() {
     $("stock").textContent =
       "Produção • " + goods.map((v, i) => v + " " + s.extra[i]).join("  ");
     let tools = $("tools");
     tools.replaceChildren();
-    function action(name, fn, disabled = false) {
+    function action(name: string, fn: () => string, disabled = false) {
       let el = document.createElement("button");
       el.textContent = name;
       el.style.width = "100%";
       el.disabled = disabled;
-      if (disabled) el.style.opacity = 0.55;
-      el.onclick = () => {
+      if (disabled) el.style.opacity = "0.55";
+      (el as HTMLElement).onclick = () => {
         let msg = fn();
         update();
         menu();
@@ -33,7 +39,7 @@ export function interfaceFor(s, game, $, sync) {
       game.irrigate,
       s.water === s.day || !s.fields.some(Boolean) || s.sprinkler,
     );
-    function offer(name, p, id) {
+    function offer(name: string, p: number, id: Purchase) {
       action(name + " • " + p + " moedas", () => game.purchase(id));
     }
     species.forEach((v, i) => {
@@ -47,7 +53,7 @@ export function interfaceFor(s, game, $, sync) {
     menu();
     $("notice").textContent =
       "Cada criação alimentada rende um produto por dia. A macieira produz sozinha. Venda tudo pelo botão principal.";
-    $("panel").showModal();
+    ($("panel") as HTMLDialogElement).showModal();
   };
   function update() {
     $("cash").textContent = "🪙 " + s.money;
@@ -61,7 +67,7 @@ export function interfaceFor(s, game, $, sync) {
     $("sell").textContent = "Vender · " + total();
     $("buy").textContent =
       s.land < 16 ? "+ Terreno · " + price() : "16 terrenos";
-    $("buy").disabled = s.land === 16;
+    ($("buy") as HTMLButtonElement).disabled = s.land === 16;
     $("seeds").innerHTML = crops
       .map(
         ([name, icon, cost, value, days], i) =>
@@ -80,7 +86,7 @@ export function interfaceFor(s, game, $, sync) {
       .join("");
     [...$("seeds").children].forEach(
       (el, i) =>
-        (el.onclick = () => {
+        ((el as HTMLElement).onclick = () => {
           selected = i;
           say("Toque na terra para plantar " + crops[i][0].toLowerCase());
           update();
@@ -96,7 +102,7 @@ export function interfaceFor(s, game, $, sync) {
       ? "✓ Salvo neste navegador"
       : "Só nesta sessão";
   }
-  function run(fn) {
+  function run(fn: () => string | undefined) {
     const message = fn();
     if (message) say(message);
     update();
@@ -105,5 +111,5 @@ export function interfaceFor(s, game, $, sync) {
   $("sell").onclick = () => run(game.sell);
   $("buy").onclick = () => run(game.expand);
   update();
-  return (i) => run(() => game.plot(i, selected));
+  return (i: number) => run(() => game.plot(i, selected));
 }

@@ -1,17 +1,24 @@
-import * as T from "../../vendor/three.js";
-export function controls(canvas, camera, $, onPlot, draw) {
+import type { Lookup } from "../types";
+import * as T from "three";
+export function controls(
+  canvas: HTMLCanvasElement,
+  camera: T.Camera,
+  $: Lookup,
+  onPlot: (i: number) => void,
+  draw: () => void,
+) {
   let angle = 0.53,
     tilt = 0.78,
     zoom = 1;
-  function tap(e) {
+  function tap(e: PointerEvent) {
     const r = canvas.getBoundingClientRect(),
       ray = new T.Raycaster(),
       v = new T.Vector3();
     ray.setFromCamera(
-      {
-        x: (2 * (e.clientX - r.left)) / r.width - 1,
-        y: 1 - (2 * (e.clientY - r.top)) / r.height,
-      },
+      new T.Vector2(
+        (2 * (e.clientX - r.left)) / r.width - 1,
+        1 - (2 * (e.clientY - r.top)) / r.height,
+      ),
       camera,
     );
     ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -0.24), v);
@@ -19,7 +26,7 @@ export function controls(canvas, camera, $, onPlot, draw) {
     const i = Math.floor((v.x + 4) / 2) + 4 * Math.floor((v.z + 4) / 2);
     onPlot(i);
   }
-  function scale(k) {
+  function scale(k: number) {
     zoom = T.MathUtils.clamp(zoom * k, 0.55, 2.4);
     draw();
   }
@@ -31,12 +38,12 @@ export function controls(canvas, camera, $, onPlot, draw) {
     zoom = 1;
     draw();
   };
-  const fingers = new Map(),
+  const fingers = new Map<number, PointerEvent>(),
     distance = () => {
       let [a, b] = [...fingers.values()];
       return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
     };
-  let start, moved;
+  let start: PointerEvent, moved: boolean;
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);

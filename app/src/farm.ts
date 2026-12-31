@@ -1,5 +1,6 @@
-import { crops, order, values, cost } from "./catalog.js";
-export function createFarm(s) {
+import type { FarmState, Purchase } from "./types";
+import { crops, order, values, cost } from "./catalog";
+export function createFarm(s: FarmState) {
   const price = () => 50 + 30 * (s.land - 9);
   const total = () =>
     s.stock.reduce(
@@ -27,8 +28,8 @@ export function createFarm(s) {
     return "Plantas regadas!";
   }
   const prices = { orchard: 90, sprinkler: 140 };
-  function purchase(id) {
-    const pen = Number.isInteger(id);
+  function purchase(id: Purchase) {
+    const pen = typeof id === "number";
     const amount = pen ? cost[id] : prices[id];
     if (!Number.isFinite(amount) || (pen ? s.pens[id] : s[id]))
       return "Compra indisponível.";
@@ -38,10 +39,10 @@ export function createFarm(s) {
     else s[id] = true;
     return "Compra concluída!";
   }
-  function plot(i, selected) {
+  function plot(i: number, selected: number) {
     if (!order.includes(i) || !crops[selected]) return;
-    let message;
-    const say = (text) => (message = text);
+    let message: string | undefined;
+    const say = (text: string) => (message = text);
     const f = s.fields[i],
       t = f ? f.type : selected,
       c = crops[t];

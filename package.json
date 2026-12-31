@@ -1,10 +1,24 @@
 {
   "name": "boa-terra",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
-    "start": "python3 -m http.server 8040 --bind 127.0.0.1"
+    "dev": "vite",
+    "start": "vite",
+    "test": "node --import tsx --test",
+    "check": "tsc --noEmit",
+    "models": "node scripts/models.mjs",
+    "build": "npm run check && npm test && vite build && node scripts/publish.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.160.0",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
   }
 }

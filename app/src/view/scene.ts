@@ -1,12 +1,18 @@
-import * as T from "../../vendor/three.js";
-import { crops, order } from "../catalog.js";
-import { landscape } from "./landscape.js";
-import { livestock } from "./animals.js";
-import { controls } from "./controls.js";
-export function createView(canvas, s, $, onPlot) {
+import type { FarmState, Lookup } from "../types";
+import * as T from "three";
+import { crops, order } from "../catalog";
+import { landscape } from "./landscape";
+import { loadModels } from "./models";
+import { controls } from "./controls";
+export function createView(
+  canvas: HTMLCanvasElement,
+  s: FarmState,
+  $: Lookup,
+  onPlot: (i: number) => void,
+) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
-  let renderer;
+  let renderer: T.WebGLRenderer;
   try {
     renderer = new T.WebGLRenderer({ canvas, antialias: true });
   } catch (e) {
@@ -15,7 +21,8 @@ export function createView(canvas, s, $, onPlot) {
   }
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   scene.background = new T.Color(0xa5d574);
-  scene.add(new T.HemisphereLight(0xfffbea, 0xd5e8be, 1.8));
+  const sky = new T.HemisphereLight(0xfffbea, 0xd5e8be, 1.8);
+  scene.add(sky);
   const sun = new T.DirectionalLight(0xffefd4, 2.05);
   sun.position.set(-6, 12, 5);
   scene.add(sun);
@@ -37,14 +44,24 @@ export function createView(canvas, s, $, onPlot) {
     disc = new T.CylinderGeometry(0.5, 0.5, 1, 16);
   const material = new T.MeshStandardMaterial({ roughness: 0.84 }),
     dummy = new T.Object3D();
-  let batches = new Map();
-  function piece(g, c, x, y, z, w, h, d, rz = 0) {
+  let batches = new Map<T.BufferGeometry, [T.Matrix4, T.Color][]>();
+  function piece(
+    g: T.BufferGeometry,
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    rz = 0,
+  ) {
     dummy.position.set(x, y, z);
     dummy.scale.set(w, h, d);
     dummy.rotation.z = rz;
     dummy.updateMatrix();
     if (!batches.has(g)) batches.set(g, []);
-    batches.get(g).push([dummy.matrix.clone(), new T.Color(c)]);
+    batches.get(g)!.push([dummy.matrix.clone(), new T.Color(c)]);
   }
   function flush() {
     let group = new T.Group();
@@ -60,16 +77,21 @@ export function createView(canvas, s, $, onPlot) {
     scene.add(group);
     return group;
   }
-  const B = (...a) =>
-      piece(a[4] > 0.25 && a[5] > 0.25 && a[6] > 0.25 ? rounded : box, ...a),
-    O = (...a) => piece(ball, ...a),
-    D = (...a) => piece(disc, ...a);
+  const B = (
+      ...a: [number, number, number, number, number, number, number, number?]
+    ) => piece(a[4] > 0.25 && a[5] > 0.25 && a[6] > 0.25 ? rounded : box, ...a),
+    O = (
+      ...a: [number, number, number, number, number, number, number, number?]
+    ) => piece(ball, ...a),
+    D = (
+      ...a: [number, number, number, number, number, number, number, number?]
+    ) => piece(disc, ...a);
 
   const readCamera = controls(canvas, camera, $, onPlot, draw);
   const kit = { B, O, D, piece, cone, flush };
   const tree = landscape(kit),
-    animals = livestock(kit);
-  const waves = [];
+    animals = loadModels(scene);
+  const waves: T.Group[] = [];
   for (let j = 0; j < 4; j++) {
     O(0xbcfcff, 0, 0, 0, 0.53, 0.035, 0.1);
     let m = flush();
@@ -84,12 +106,8 @@ export function createView(canvas, s, $, onPlot) {
     const light = 0.5 + 0.5 * Math.cos(t * 0.065);
     sun.intensity = 0.25 + 1.8 * light;
     sun.position.x = -6 + 4 * Math.sin(t * 0.065);
-    scene.children[0].color.setRGB(
-      0.38 + 0.62 * light,
-      0.48 + 0.49 * light,
-      0.88,
-    );
-    scene.children[0].intensity = 1.05 + 0.75 * light;
+    sky.color.setRGB(0.38 + 0.62 * light, 0.48 + 0.49 * light, 0.88);
+    sky.intensity = 1.05 + 0.75 * light;
     animals.forEach((a, i) => {
       a.visible = s.pens[Math.max(0, i - 1)];
       a.rotation.y = Math.sin(t * 0.9 + i) * 0.74 + 0.45;
@@ -99,11 +117,11 @@ export function createView(canvas, s, $, onPlot) {
     waves.forEach((m, i) => (m.scale.x = 0.8 + 0.5 * Math.sin(t * 2 + i)));
     draw();
   });
-  let plants;
+  let plants: T.Group | undefined;
   function farm() {
     if (plants) {
       scene.remove(plants);
-      plants.children.forEach((m) => m.dispose());
+      plants.children.forEach((m) => (m as T.InstancedMesh).dispose());
     }
     for (let j = 0; j < 4; j++)
       if (s.pens[j]) {

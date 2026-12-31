@@ -1,0 +1,40 @@
+import { Group, Scene } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+const files = import.meta.glob("../../models/*.glb", {
+  eager: true,
+  query: "?url",
+  import: "default",
+}) as Record<string, string>;
+export function loadModels(scene: Scene) {
+  const loader = new GLTFLoader();
+  const cache = new Map<string, Promise<Group>>();
+  function place(name: string, x: number, z: number, scale = 1) {
+    const node = new Group();
+    node.position.set(x, 0, z);
+    node.scale.setScalar(scale);
+    scene.add(node);
+    const model =
+      cache.get(name) ??
+      loader
+        .loadAsync(files["../../models/" + name + ".glb"])
+        .then((g) => g.scene);
+    cache.set(name, model);
+    model
+      .then((m) => node.add(m.clone()))
+      .catch((error) => {
+        console.error(name, error);
+        document.getElementById("hint")!.textContent =
+          "Falha ao carregar " + name + ". Recarregue a página.";
+      });
+    return node;
+  }
+  place("celeiro", -1.5, -6.8);
+  place("silo", 1.5, -7);
+  return [
+    place("galinha", -5.5, 2, 0.45),
+    place("galinha", 3, -5.6, 0.45),
+    place("vaca", -2.55, 5.2, 0.88),
+    place("porco", 2.65, 5.35, 0.66),
+    place("ovelha", 5.7, -1.8, 0.69),
+  ];
+}

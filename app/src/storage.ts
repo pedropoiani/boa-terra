@@ -1,6 +1,13 @@
+import type { FarmState } from "./types";
 const key = "boaTerraV1";
-export function restore(old) {
-  let s = {
+export function restore(old?: Partial<FarmState>) {
+  let s: FarmState = {
+    extra: [0, 0, 0, 0, 0],
+    pens: [true, false, false, false],
+    fed: false,
+    water: -1,
+    sprinkler: false,
+    orchard: false,
     money: 50,
     day: 1,
     harvest: 0,
@@ -25,12 +32,12 @@ export function restore(old) {
 }
 export function load() {
   try {
-    return restore(JSON.parse(localStorage.getItem(key)));
+    return restore(JSON.parse(localStorage.getItem(key) ?? "null"));
   } catch {
     return restore();
   }
 }
-export function save(s) {
+export function save(s: FarmState) {
   try {
     localStorage.setItem(key, JSON.stringify(s));
     return true;

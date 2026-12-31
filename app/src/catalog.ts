@@ -1,5 +1,5 @@
 // Nome, ícone, custo da semente, preço de venda, dias. Preserve os índices dos itens salvos.
-export const crops = [
+export const crops: [string, string, number, number, number][] = [
   ["Trigo", "🌾", 0, 5, 1],
   ["Cenoura", "🥕", 4, 15, 2],
   ["Milho", "🌽", 8, 28, 3],

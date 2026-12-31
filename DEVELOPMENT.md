@@ -1,16 +1,29 @@
-# Boa Terra 3D · manutenção
+# Boa Terra 3D · 0.4.0
 
-Execute npm start na raiz com Python 3 e npm disponíveis. Abra http://127.0.0.1:8040/ no navegador. Use npm test com Node.js 20 ou superior. Não há etapa de compilação nem dependências para instalar. No GitHub Pages, publique a raiz da main. Mantenha os caminhos relativos para funcionar em /boa-terra/.
+Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
-## Onde alterar
+- `npm ci` instala as versões do package-lock.json.
+- `npm run dev` inicia o Vite com recarga durante a edição.
+- `npm run check` confere os tipos em modo estrito. `npm test` executa os testes da fazenda.
+- `npm run build` verifica os tipos, testa, compila em dist/ e gera o index.html da raiz com caminhos relativos.
+- `npm run preview` serve a compilação localmente.
 
-- index.html contém a estrutura da tela. styles/game.css controla o layout e src/ui.js liga botões às ações.
-- src/main.js conecta o estado, a interface e a cena.
-- src/farm.js define as ações que alteram a fazenda. Não depende do navegador. Teste novas regras em tests/farm.test.js.
-- src/catalog.js reúne os preços e os cultivos. Para uma nova cultura, acrescente uma entrada no final, inicialize a quantidade no estoque de partidas novas e antigas em src/storage.js e acrescente o modelo em src/view/scene.js.
-- src/view separa cenário, animais e controles. A cena usa Three.js 0.160.0, distribuído em vendor/three.js com licença MIT. Para atualizar, copie build/three.module.min.js e LICENSE do mesmo pacote e confira a câmera e os modelos.
-- src/storage.js mantém a chave boaTerraV1 no armazenamento local do navegador. Preserve a ordem dos itens ou faça uma migração explícita. Trocar de domínio ou navegador não transfere partidas.
+## Publicação
 
-## Verificação no celular
+Edite app/index.html e app/styles/game.css. O index.html da raiz e dist/ são gerados. Para publicar pelo GitHub Pages a partir da raiz da main, versionar os dois junto com o código após cada build, incluindo a remoção dos arquivos antigos de dist/assets. Para outra hospedagem estática, basta servir o conteúdo de dist/. Use HTTP ou HTTPS.
 
-Plante e venda trigo, gire a câmera e teste a pinça sem plantar. Recarregue e confira o saldo. Abra Fazenda, alimente as criações e avance um dia.
+## Modelos
+
+Os seis GLBs em app/models/ são as fontes usadas pelo Vite. Para trocar um no Blender, preserve nome, escala e origem no chão, exporte em glTF binário com recursos embutidos e rode o build. As dimensões e posições na fazenda ficam em app/src/view/models.ts. A galinha usa duas instâncias do mesmo modelo. Para adicionar outro modelo, coloque o GLB na pasta e registre a posição e o comportamento.
+
+O comando opcional npm run models recria os seis originais a partir de scripts/models.mjs e sobrescreve edições locais dos GLBs. Não faz parte da compilação.
+
+## Código
+
+- app/src/main.ts conecta a interface, o estado e a cena.
+- types.ts define os dados salvos. storage.ts mantém boaTerraV1 no navegador. Mudanças de domínio ou navegador não transferem partidas.
+- catalog.ts define custos, tempos e produtos. Acrescente cultivos no final para preservar índices antigos. Atualize o estoque em storage.ts, o desenho em view/scene.ts e os testes.
+- farm.ts implementa as regras sem depender de WebGL ou do DOM. ui.ts liga os comandos aos botões.
+- view/controls.ts controla gestos e câmera. view/landscape.ts desenha o cenário. view/scene.ts coordena iluminação, animação e cultivos.
+
+Antes de publicar, confirme em tela estreita que a pinça e o arraste não plantam, venda uma colheita, recarregue e confira o saldo. Confira também os seis GLBs na aba de rede.

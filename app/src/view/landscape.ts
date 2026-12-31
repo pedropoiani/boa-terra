@@ -1,4 +1,24 @@
-export function landscape({ B, O, D, piece, cone, flush }) {
+type Shape = (
+  color: number,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  rotation?: number,
+) => void;
+export function landscape({
+  B,
+  O,
+  D,
+  flush,
+}: {
+  B: Shape;
+  O: Shape;
+  D: Shape;
+  flush: () => void;
+}) {
   B(0x97d34c, 0, -0.2, 0, 90, 0.4, 90);
   let seed = 17;
   function rand() {
@@ -12,7 +32,7 @@ export function landscape({ B, O, D, piece, cone, flush }) {
     if (i % 4 === 0)
       O(i % 8 ? 0xffd84c : 0xfff9db, x, 0.1, z, 0.18, 0.22, 0.18);
   }
-  function tree(x, z, k) {
+  function tree(x: number, z: number, k: number) {
     D(0x74ab45, x + 0.2, 0.022, z, 2 * k, 0.025, 1.7 * k);
     B(0x935537, x, k * 0.75, z, 0.36 * k, 1.5 * k, 0.36 * k);
     O(0x20875a, x, 1.8 * k, z, 2 * k, 2.2 * k, 2 * k);
@@ -47,20 +67,6 @@ export function landscape({ B, O, D, piece, cone, flush }) {
   for (let i = 0; i < 5; i++)
     D(0x8eb944, 6 + Math.cos(i), 0.1, 4 + Math.sin(i), 0.42, 0.03, 0.38);
   B(0xe6bd78, 0, 0.012, 12, 2, 0.02, 16);
-  B(0xe34429, -1.5, 1, -6.8, 3.6, 2, 2.7);
-  for (let k of [-1, 1]) {
-    B(0x346582, -1.5 + k * 0.97, 2.48, -6.8, 2.36, 0.2, 3.2, -k * 0.52);
-    B(0xffedbe, -1.5 + k * 1.72, 1, -5.42, 0.15, 2, 0.14);
-    B(0xffedbe, -1.5 + k * 0.76, 0.85, -5.4, 0.11, 1.7, 0.13);
-    B(0xffedbe, -1.5, 0.8, -5.31, 0.09, 2, 0.08, k * 0.73);
-  }
-  for (let j = 0; j < 10; j++)
-    B(0xda4e32, -1.5, 2 + j * 0.1, -6.8, 3.6 - j * 0.35, 0.11, 2.7);
-  B(0x853f2c, -1.5, 0.8, -5.43, 1.5, 1.6, 0.1);
-  B(0xffedbe, -1.5, 1.72, -5.35, 1.65, 0.15, 0.15);
-  D(0xf3d99b, 1.5, 1.3, -7, 1.6, 2.6, 1.6);
-  piece(cone, 0xbc4734, 1.5, 3, -7, 2, 0.9, 2);
-
   for (let x of [-2.9, 2.9])
     for (let j = 0; j < 5; j++)
       B(0xe2a362, x + (0.45 * j - 1), 0.35, 6.6, 0.16, 0.72, 0.16);

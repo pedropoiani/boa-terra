@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { restore } from "../src/storage.js";
-import { createFarm } from "../src/farm.js";
+import { restore } from "../app/src/storage.ts";
+import { createFarm } from "../app/src/farm.ts";
 test("Trigo grátis permite recuperar saldo", () => {
   const s = restore(),
     game = createFarm(s);
