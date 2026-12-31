@@ -68,6 +68,12 @@ for (const [i, name] of [
             .localToWorld(new Vector3(0, -0.01, 0.82)).y / scale,
         );
     }
+    for (let k = 0; k < 600; k++) move(1 / 30, true);
+    pos.copy(animal.position);
+    for (let k = 0; k < 300; k++) move(1 / 30, true);
+    assert.ok(
+      Math.hypot(pos.x - animal.position.x, pos.z - animal.position.z) < 1e-9,
+    );
     assert.ok(distance > 1);
     if (i < 2) assert.ok(lowest > 0.17 && lowest < 0.23);
   });

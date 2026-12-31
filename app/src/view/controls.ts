@@ -1,10 +1,15 @@
-import type { Lookup } from "../types";
+import type { Lookup, Target } from "../types";
 import * as T from "three";
+export const gestures =
+  typeof matchMedia === "function" && matchMedia("(pointer: fine)").matches
+    ? "Arraste para girar · Role para aproximar"
+    : "Arraste para girar · Pinça para zoom";
 export function controls(
   canvas: HTMLCanvasElement,
   camera: T.Camera,
   $: Lookup,
-  onPlot: (i: number) => void,
+  onTap: (target: Target) => void,
+  spot: (ray: T.Ray, ground: T.Vector3) => Target | undefined,
   draw: () => void,
   build: { active: () => boolean; tap: (x: number, z: number) => boolean },
 ) {
@@ -27,9 +32,11 @@ export function controls(
       v,
     );
     if (build.tap(v.x, v.z)) return;
+    const target = spot(ray.ray, v);
+    if (target !== undefined) return onTap(target);
     if (Math.max(Math.abs(v.x), Math.abs(v.z)) >= 4) return;
     const i = Math.floor((v.x + 4) / 2) + 4 * Math.floor((v.z + 4) / 2);
-    onPlot(i);
+    onTap(i);
   }
   function scale(k: number) {
     zoom = T.MathUtils.clamp(zoom * k, build.active() ? 0.9 : 0.55, 2.4);

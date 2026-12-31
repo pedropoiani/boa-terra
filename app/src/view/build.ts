@@ -1,10 +1,19 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { kinds, available, size, type Item } from "../layout";
+import { gestures } from "./controls";
 import { save } from "../storage";
 import type { FarmState, Lookup } from "../types";
+const glass = 0xffe177;
 const box = new RoundedBoxGeometry(1, 1, 1, 0.1);
 const materials = new Map<number, T.MeshStandardMaterial>();
+// O vidro do lampião brilha à noite.
+export const lampGlass = new T.MeshStandardMaterial({
+  color: glass,
+  emissive: 0xffb52e,
+  emissiveIntensity: 0,
+});
+materials.set(glass, lampGlass);
 function furniture(k: number) {
   const group = new T.Group();
   function add(
@@ -66,7 +75,7 @@ function furniture(k: number) {
     }
   } else {
     add(wood, 0, 0.8, 0, 0.15, 1.6, 0.15);
-    add(0xffe177, 0, 1.53, 0, 0.41, 0.49, 0.41);
+    add(glass, 0, 1.53, 0, 0.41, 0.49, 0.41);
     add(0x244956, 0, 1.84, 0, 0.54, 0.16, 0.54);
   }
   return group;
@@ -76,6 +85,7 @@ export function construction(
   s: FarmState,
   $: Lookup,
   base: T.Group[],
+  changed: () => void,
 ) {
   const nodes = [...base],
     select = $("piece") as HTMLSelectElement,
@@ -141,7 +151,7 @@ export function construction(
     pad.visible = false;
     $("builder").hidden = true;
     sync();
-    $("hint").textContent = "Arraste para girar · Pinça para zoom";
+    $("hint").textContent = gestures;
   }
   $("build").onclick = () => {
     if (draft) return close();
@@ -172,8 +182,9 @@ export function construction(
   function commit() {
     s.revision++;
     close();
+    changed();
     $("saved").textContent = save(s)
-      ? "✓ Salvo neste navegador"
+      ? "✓ Salvo"
       : "Só nesta sessão";
   }
   $("place").onclick = () => {

@@ -1,6 +1,15 @@
 import type { FarmState, Purchase } from "./types";
-import { crops, order, values, cost } from "./catalog";
-import { claim, level, pack, sellProduct } from "./economy";
+import {
+  appleLimit,
+  cost,
+  crops,
+  effort,
+  fishDays,
+  lakes,
+  order,
+  values,
+} from "./catalog";
+import { claim, level, maxEnergy, pack, sellProduct } from "./economy";
 function rules(s: FarmState) {
   const price = () => 50 + 30 * (s.land - 9);
   const total = () =>
@@ -8,6 +17,8 @@ function rules(s: FarmState) {
       (n, v, i) => n + v * crops[i][3],
       s.extra.reduce((a, v, i) => a + v * values[i], 0),
     );
+  const tired = (n: number) =>
+    s.energy < n ? "Sem energia. Durma para começar um novo dia." : undefined;
   function water() {
     s.fields.forEach((f) => {
       if (f && s.day - f.start < crops[f.type][4]) f.start--;
@@ -17,7 +28,9 @@ function rules(s: FarmState) {
 
   function feed() {
     if (s.fed) return "Já alimentados.";
-    if (!s.stock[0]) return "Colha trigo antes de vender.";
+    if (!s.stock[0]) return "Falta trigo no celeiro para alimentar.";
+    if (tired(effort.feed)) return tired(effort.feed);
+    s.energy -= effort.feed;
     s.stock[0]--;
     s.fed = true;
     s.meals++;
@@ -27,8 +40,51 @@ function rules(s: FarmState) {
   function irrigate() {
     if (s.water === s.day || s.sprinkler || !s.fields.some(Boolean))
       return "Rega indisponível.";
+    if (tired(effort.water)) return tired(effort.water);
+    s.energy -= effort.water;
     water();
     return "Plantas regadas!";
+  }
+  function feedFish() {
+    const { food } = lakes[s.lake - 1];
+    if (s.fishGrowth >= fishDays) return "O cardume está pronto. Pesque!";
+    if (s.fishFed) return "Os peixes já comeram hoje.";
+    if (s.stock[0] < food)
+      return "Os peixes precisam de " + food + " trigo do celeiro.";
+    if (tired(effort.feed)) return tired(effort.feed);
+    s.energy -= effort.feed;
+    s.stock[0] -= food;
+    s.fishFed = true;
+    return "Peixes alimentados! Eles crescem durante a noite.";
+  }
+  function fish() {
+    if (s.fishGrowth < fishDays) return "Os peixes ainda estão crescendo.";
+    if (tired(effort.fish)) return tired(effort.fish);
+    const n = lakes[s.lake - 1].fish;
+    s.energy -= effort.fish;
+    s.fishGrowth = 0;
+    s.extra[5] += n;
+    s.fished += n;
+    s.xp += 10;
+    return "🐟 Você pescou " + n + " peixes!";
+  }
+  function enlarge() {
+    const next = lakes[s.lake];
+    if (!next) return "O lago já está no tamanho máximo.";
+    if (s.money < next.price)
+      return "Faltam " + (next.price - s.money) + " moedas.";
+    s.money -= next.price;
+    s.lake++;
+    return next.name + " pronto! Agora rende " + next.fish + " peixes.";
+  }
+  function pick() {
+    if (!s.orchard || !s.apples) return "Nenhuma maçã madura ainda.";
+    if (tired(effort.pick)) return tired(effort.pick);
+    const n = s.apples;
+    s.energy -= effort.pick;
+    s.extra[4] += n;
+    s.apples = 0;
+    return "🍎 " + n + (n > 1 ? " maçãs colhidas!" : " maçã colhida!");
   }
   const prices = { orchard: 90, sprinkler: 140 };
   function purchase(id: Purchase) {
@@ -59,6 +115,8 @@ function rules(s: FarmState) {
     if (f) {
       let left = c[4] - s.day + f.start;
       if (left > 0) return say(c[0] + " · faltam " + left + " dia(s)");
+      if (tired(effort.plot)) return tired(effort.plot);
+      s.energy -= effort.plot;
       s.fields[i] = null;
       s.stock[t]++;
       s.harvest++;
@@ -72,6 +130,8 @@ function rules(s: FarmState) {
     } else {
       if (!s.seeds[t] && s.money < c[2])
         return say("Poucas moedas? O trigo é grátis.");
+      if (tired(effort.plot)) return tired(effort.plot);
+      s.energy -= effort.plot;
       if (s.seeds[t]) s.seeds[t]--;
       else s.money -= c[2];
       s.fields[i] = { type: t, start: s.day };
@@ -86,7 +146,10 @@ function rules(s: FarmState) {
         if (v) s.extra[i]++;
       });
     s.fed = false;
-    if (s.orchard) s.extra[4]++;
+    if (s.orchard) s.apples = Math.min(appleLimit, s.apples + 1);
+    if (s.fishFed) s.fishGrowth++;
+    s.fishFed = false;
+    s.energy = maxEnergy(s);
     if (s.sprinkler) water();
     let n = s.fields.filter(
       (f) => f && s.day - f.start >= crops[f.type][4],
@@ -120,6 +183,10 @@ function rules(s: FarmState) {
     total,
     feed,
     irrigate,
+    feedFish,
+    fish,
+    enlarge,
+    pick,
     prices,
     purchase,
   };
@@ -127,6 +194,7 @@ function rules(s: FarmState) {
 
 type Action =
   | { type: "feed" | "irrigate" | "advance" | "expand" | "sell" }
+  | { type: "feedFish" | "fish" | "enlarge" | "pick" }
   | { type: "plot"; index: number; seed: number }
   | { type: "purchase"; item: Purchase }
   | { type: "pack"; seed: number }
@@ -155,6 +223,14 @@ export function applyCommand(s: FarmState, cmd: Command) {
         return game.irrigate();
       case "expand":
         return game.expand();
+      case "feedFish":
+        return game.feedFish();
+      case "fish":
+        return game.fish();
+      case "enlarge":
+        return game.enlarge();
+      case "pick":
+        return game.pick();
       case "sell":
         return game.sell();
       case "plot":
@@ -198,5 +274,9 @@ export function createFarm(s: FarmState) {
     advance: () => send({ type: "advance" }),
     expand: () => send({ type: "expand" }),
     sell: () => send({ type: "sell" }),
+    feedFish: () => send({ type: "feedFish" }),
+    fish: () => send({ type: "fish" }),
+    enlarge: () => send({ type: "enlarge" }),
+    pick: () => send({ type: "pick" }),
   };
 }

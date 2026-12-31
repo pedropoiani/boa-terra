@@ -1,8 +1,12 @@
 import { animalMotion } from "./animals";
 import { construction } from "./build";
-import type { FarmState, Lookup } from "../types";
+import { daylight } from "./daylight";
+import { pond } from "./lake";
+import type { FarmState, Lookup, Target } from "../types";
 import * as T from "three";
 import { crops, order } from "../catalog";
+import { daytime } from "../economy";
+import { lakeShape, zones } from "../layout";
 import { landscape } from "./landscape";
 import { loadModels } from "./models";
 import { controls } from "./controls";
@@ -10,7 +14,7 @@ export function createView(
   canvas: HTMLCanvasElement,
   s: FarmState,
   $: Lookup,
-  onPlot: (i: number) => void,
+  onTap: (target: Target) => void,
 ) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
@@ -131,35 +135,37 @@ export function createView(
     ) => piece(disc, ...a);
 
   const { base, animals } = loadModels(scene);
-  const build = construction(scene, s, $, base);
-  const readCamera = controls(canvas, camera, $, onPlot, draw, build);
-  const kit = { B, O, D, piece, cone, flush };
-  const tree = landscape(kit);
-  const waves: T.Group[] = [];
-  for (let j = 0; j < 4; j++) {
-    O(0xbcfcff, 0, 0, 0, 0.53, 0.035, 0.1);
-    let m = flush();
-    m.position.set(5.6 + j * 0.33, 0.11, 3.27 + j * 0.41);
-    waves.push(m);
+  const build = construction(scene, s, $, base, () => farm());
+  const [treeX, treeZ] = zones.orchard;
+  const crown = new T.Vector3(treeX, 2, treeZ);
+  function spot(ray: T.Ray, { x, z }: T.Vector3): Target | undefined {
+    if (s.orchard && ray.distanceToPoint(crown) < 1.35) return "tree";
+    const lake = lakeShape(s.lake);
+    if (Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 1.15)
+      return "lake";
   }
+  const readCamera = controls(canvas, camera, $, onTap, spot, draw, build);
+  const kit = { B, O, D, piece, cone, flush };
+  const { tree, meadow } = landscape(kit);
+  const lake = pond(scene);
+  const light = daylight(scene, sun, sky);
+  let phase = daytime(s),
+    day = s.day;
   const motions = animals.map(animalMotion);
   let last = 0;
   renderer.setAnimationLoop((ms) => {
     if (ms - last < 32 || document.hidden) return;
-    const dt = Math.min(.08, (ms - last) / 1000);
+    const dt = Math.min(0.08, (ms - last) / 1000);
     last = ms;
     let t = ms * 0.001;
     clock.value = t;
-    const light = 0.5 + 0.5 * Math.cos(t * 0.065);
-    sun.intensity = 0.25 + 1.8 * light;
-    sun.position.x = -6 + 4 * Math.sin(t * 0.065);
-    sky.color.setRGB(0.38 + 0.62 * light, 0.48 + 0.49 * light, 0.88);
-    sky.intensity = 1.05 + 0.75 * light;
+    phase += (daytime(s) - phase) * (1 - Math.exp(-dt * 1.8));
+    const night = light.set(phase, t);
     animals.forEach((a, i) => {
       a.visible = s.pens[Math.max(0, i - 1)];
-      motions[i](dt);
+      motions[i](dt, night > 0.6);
     });
-    waves.forEach((m, i) => (m.scale.x = 0.8 + 0.5 * Math.sin(t * 2 + i)));
+    lake.animate(t);
     draw();
   });
   let plants: T.Group | undefined;
@@ -169,14 +175,20 @@ export function createView(
       plants.children.forEach((m) => (m as T.InstancedMesh).dispose());
     }
     build.sync();
+    // Um novo dia começa já amanhecendo, sem rebobinar a noite.
+    if (day !== s.day) phase = daytime(s);
+    day = s.day;
+    lake.sync(s);
+    light.sync(s);
+    meadow(s.layout, s.lake);
     if (s.orchard) {
-      tree(5.6, -5.2, 1.12);
-      for (let i = 0; i < 8; i++)
+      tree(treeX, treeZ, 1.12);
+      for (let i = 0; i < s.apples * 3; i++)
         O(
           0xea3530,
-          5.6 + Math.cos(i) * 0.83,
-          2.1 + (i % 3) * 0.32,
-          -5.2 + Math.sin(i) * 0.83,
+          treeX + Math.cos(i * 0.7) * 1.02,
+          1.65 + (i % 3) * 0.32,
+          treeZ + Math.sin(i * 0.7) * 1.02,
           0.37,
           0.38,
           0.37,
@@ -254,7 +266,7 @@ export function createView(
     if (!w || !h) return;
     const u = build.active()
       ? Math.max(22 / w, 22 / h) / zoom
-      : Math.max(13.4 / w, 10.6 / h) / zoom;
+      : Math.max(14.6 / w, 14.2 / h) / zoom;
     Object.assign(camera, {
       left: (-w * u) / 2,
       right: (w * u) / 2,

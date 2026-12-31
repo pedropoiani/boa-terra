@@ -2,13 +2,27 @@ import type { FarmState } from "./types";
 import { crops, goods, values } from "./catalog";
 export const products = [
   ...crops.map(([name, icon, , price]) => ({ name, icon, price })),
-  ...["Ovo", "Leite", "Porco", "Lã", "Maçã"].map((name, i) => ({
+  ...["Ovo", "Leite", "Porco", "Lã", "Maçã", "Peixe"].map((name, i) => ({
     name,
     icon: goods[i],
     price: values[i],
   })),
 ];
 export const level = (s: FarmState) => 1 + Math.floor(s.xp / 50);
+export const maxEnergy = (s: FarmState) => Math.min(40, 18 + 2 * level(s));
+// 0 é o amanhecer e 1 é a noite. O dia passa conforme a energia é gasta.
+export const daytime = (s: FarmState) =>
+  Math.min(1, Math.max(0, 1 - s.energy / maxEnergy(s)));
+export function period(s: FarmState) {
+  const t = daytime(s);
+  return t < 0.35
+    ? "🌅 Manhã"
+    : t < 0.65
+      ? "☀️ Tarde"
+      : t < 0.85
+        ? "🌇 Entardecer"
+        : "🌙 Noite";
+}
 export const missions = [
   {
     id: "first",
@@ -44,6 +58,20 @@ export const missions = [
     key: "sold",
     target: 40,
     coins: 60,
+  },
+  {
+    id: "fish",
+    title: "Pesque 6 peixes",
+    key: "fished",
+    target: 6,
+    coins: 35,
+  },
+  {
+    id: "lake",
+    title: "Aumente o lago",
+    key: "lake",
+    target: 2,
+    coins: 40,
   },
 ] as const;
 export function claim(s: FarmState, id: string) {

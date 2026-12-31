@@ -1,224 +1,472 @@
-import type { FarmState, Lookup, Purchase } from "./types";
-import { species, goods, cost, crops } from "./catalog";
-import { level, missions, products, packPrice } from "./economy";
+import type { FarmState, Lookup, Purchase, Target } from "./types";
+import {
+  appleLimit,
+  cost,
+  crops,
+  effort,
+  fishDays,
+  goods,
+  lakes,
+  species,
+} from "./catalog";
+import {
+  level,
+  maxEnergy,
+  missions,
+  packPrice,
+  period,
+  products,
+} from "./economy";
+const tabs = [
+  ["🐔", "Cuidados", "Alimente os animais e cuide da lavoura."],
+  ["🐟", "Lago", "Alimente os peixes por 2 dias e depois pesque."],
+  ["🛒", "Loja", "Terrenos, sementes, animais e melhorias."],
+  ["🪙", "Mercado", "Reserve trigo para os animais e os peixes."],
+  ["🎁", "Missões", "Cada nível rende 10 moedas e mais energia."],
+];
+interface Card {
+  icon: string;
+  title: string;
+  detail: string;
+  // Progresso de 0 a 1
+  bar?: number;
+  done?: boolean;
+}
 export function interfaceFor(
   s: FarmState,
   game: ReturnType<typeof import("./farm").createFarm>,
   $: Lookup,
   sync: () => boolean,
 ) {
-  let selected = 0;
+  let selected = 0,
+    tab = 0,
+    sleeping = false;
   const { price, total } = game;
+  const panel = $("panel") as HTMLDialogElement;
   const say = (t: string) => ($("hint").textContent = t);
-  const tabs = ["Cuidados", "Loja", "Mercado", "Missões"];
-  let tab = 0;
   function open(i: number) {
     tab = i;
     $("notice").textContent = "";
     menu();
-    const panel = $("panel") as HTMLDialogElement;
     if (!panel.open) panel.showModal();
     $("tools").scrollTop = 0;
   }
-  tabs.forEach((name, i) => {
-    const btn = document.createElement("button");
-    btn.textContent = name;
-    btn.onclick = () => open(i);
-    $("tabs").append(btn);
-  });
-  function menu() {
-    $("title").textContent = "🪙 " + s.money + " · Nível " + level(s);
-    [...$("tabs").children].forEach((el, i) =>
-      el.setAttribute("aria-pressed", String(i === tab)),
-    );
-    const tools = $("tools");
-    tools.replaceChildren();
-    function row(label: string, detail: string) {
-      const el = document.createElement("div"),
-        text = document.createElement("div"),
-        sub = document.createElement("small");
-      text.textContent = label;
-      sub.textContent = detail;
-      text.append(sub);
-      el.append(text);
-      tools.append(el);
-      return (name: string, fn: () => string | undefined, disabled = false) => {
-        const btn = document.createElement("button");
-        btn.textContent = name;
-        btn.disabled = disabled;
-        btn.onclick = () => {
-          const scroll = tools.scrollTop;
-          const msg = fn();
-          update();
-          menu();
-          $("notice").textContent = msg ?? "";
-          tools.scrollTop = scroll;
-        };
-        el.append(btn);
-      };
+  $("closePanel").onclick = () => panel.close();
+  // Tocar fora do painel fecha.
+  panel.onclick = (e) => {
+    if (e.target === panel) panel.close();
+  };
+  function tabButtons(parent: HTMLElement) {
+    return tabs.map(([icon, name], i) => {
+      const btn = document.createElement("button"),
+        img = document.createElement("i");
+      img.textContent = icon;
+      btn.append(img, name);
+      btn.onclick = () => open(i);
+      parent.append(btn);
+      return btn;
+    });
+  }
+  const dock = tabButtons($("dock")),
+    heads = tabButtons($("tabs"));
+
+  function heading(text: string) {
+    const el = document.createElement("h3");
+    el.textContent = text;
+    $("tools").append(el);
+  }
+  function card({ icon, title, detail, bar, done }: Card) {
+    const el = document.createElement("div"),
+      img = document.createElement("i"),
+      text = document.createElement("div"),
+      sub = document.createElement("small"),
+      actions = document.createElement("span");
+    el.className = done ? "card done" : "card";
+    img.textContent = icon;
+    sub.textContent = detail;
+    text.append(title, sub);
+    if (bar != null) {
+      const track = document.createElement("div");
+      track.className = "bar";
+      track.style.setProperty("--p", Math.min(1, bar) * 100 + "%");
+      text.append(track);
     }
-    if (tab === 0) {
-      $("stock").textContent =
-        "Cada criação alimentada rende um produto no dia seguinte.";
-      row(
-        "🐔 Animais",
-        s.fed ? "Já comeram hoje" : "1 trigo para todos · +5 XP",
-      )("Alimentar", game.feed, s.fed);
-      row(
-        "💧 Lavoura",
-        s.sprinkler ? "Rega automática" : "Adiante o crescimento em 1 dia",
-      )(
-        "Regar",
-        game.irrigate,
-        s.water === s.day || !s.fields.some(Boolean) || s.sprinkler,
+    el.append(img, text, actions);
+    $("tools").append(el);
+    return (name: string, fn: () => string | undefined, disabled = false) => {
+      const btn = document.createElement("button");
+      btn.textContent = name;
+      btn.disabled = disabled;
+      btn.onclick = () => {
+        const scroll = $("tools").scrollTop;
+        const msg = fn();
+        update();
+        $("notice").textContent = msg ?? "";
+        $("tools").scrollTop = scroll;
+      };
+      actions.append(btn);
+    };
+  }
+  // Compra: mostra o preço e só libera com saldo.
+  function sale(
+    info: Card,
+    amount: number,
+    fn: () => string | undefined,
+    owned = false,
+  ) {
+    card({ ...info, done: owned })(
+      owned ? "✓ Seu" : "🪙 " + amount,
+      fn,
+      owned || s.money < amount,
+    );
+  }
+
+  function care() {
+    card({
+      icon: "🐔",
+      title: "Animais",
+      detail: s.fed
+        ? "Já comeram. A produção chega amanhã."
+        : "1 trigo para todos · ⚡" + effort.feed + " · +5 XP",
+      done: s.fed,
+    })(
+      s.fed ? "✓ Feito" : "Alimentar",
+      game.feed,
+      s.fed || !s.stock[0] || s.energy < effort.feed,
+    );
+    const wet = s.water === s.day || s.sprinkler;
+    card({
+      icon: "💧",
+      title: "Lavoura",
+      detail: s.sprinkler
+        ? "Rega automática ao amanhecer"
+        : "Adianta o crescimento em 1 dia · ⚡" + effort.water,
+      done: wet,
+    })(
+      wet ? "✓ Feito" : "Regar",
+      game.irrigate,
+      wet || !s.fields.some(Boolean) || s.energy < effort.water,
+    );
+    if (s.orchard)
+      card({
+        icon: "🍎",
+        title: "Macieira",
+        detail:
+          s.apples + " de " + appleLimit + " maçãs maduras · ⚡" + effort.pick,
+        bar: s.apples / appleLimit,
+      })("Colher", game.pick, !s.apples || s.energy < effort.pick);
+    card({
+      icon: "🌾",
+      title: "Trigo no celeiro: " + s.stock[0],
+      detail: "Alimenta animais e peixes. O plantio é grátis.",
+    });
+  }
+  function water() {
+    const now = lakes[s.lake - 1],
+      next = lakes[s.lake],
+      ready = s.fishGrowth >= fishDays;
+    card({
+      icon: "🐟",
+      title: ready ? "Cardume pronto!" : "Cardume crescendo",
+      detail: ready
+        ? "Rende " + now.fish + " peixes · ⚡" + effort.fish + " · +10 XP"
+        : s.fishGrowth + " de " + fishDays + " dias alimentados",
+      bar: s.fishGrowth / fishDays,
+    })("Pescar", game.fish, !ready || s.energy < effort.fish);
+    card({
+      icon: "🌾",
+      title: "Alimentar os peixes",
+      detail: ready
+        ? "Pesque antes de alimentar o próximo cardume"
+        : s.fishFed
+          ? "Já comeram. Eles crescem durante a noite."
+          : now.food +
+            " trigo (você tem " +
+            s.stock[0] +
+            ") · ⚡" +
+            effort.feed,
+      done: s.fishFed,
+    })(
+      s.fishFed ? "✓ Feito" : "Alimentar",
+      game.feedFish,
+      ready || s.fishFed || s.stock[0] < now.food || s.energy < effort.feed,
+    );
+    if (next)
+      sale(
+        {
+          icon: "🏞️",
+          title: "Aumentar para " + next.name.toLowerCase(),
+          detail:
+            "De " +
+            now.fish +
+            " para " +
+            next.fish +
+            " peixes · come " +
+            next.food +
+            " trigo",
+        },
+        next.price,
+        game.enlarge,
       );
-      row("🌾 Trigo disponível", s.stock[0] + " no celeiro")("Mercado", () => {
-        open(2);
+    else
+      card({
+        icon: "🏞️",
+        title: now.name,
+        detail: "Tamanho máximo · " + now.fish + " peixes por pesca",
+        done: true,
+      });
+    card({
+      icon: "🧺",
+      title: "Peixes no celeiro: " + s.extra[5],
+      detail: products[crops.length + 5].price + " moedas cada",
+    })(
+      "Vender",
+      () => {
+        open(3);
         return "";
-      });
-    } else if (tab === 1) {
-      $("stock").textContent =
-        "Leve 5 sementes pelo preço de 4. O plantio usa o estoque primeiro.";
-      crops.forEach(([name, icon], i) => {
-        if (!i) return;
-        const locked = level(s) < i;
-        row(icon + " " + name + " ×5", s.seeds[i] + " sementes guardadas")(
-          locked ? "Nível " + i : "🪙 " + packPrice(i),
-          () => game.pack(i),
-          locked,
-        );
-      });
-      function offer(name: string, detail: string, p: number, id: Purchase) {
-        const owned = typeof id === "number" ? s.pens[id] : s[id];
-        row(name, detail)(
-          owned ? "Adquirido" : "🪙 " + p,
-          () => game.purchase(id),
-          owned,
-        );
-      }
-      species.forEach((v, i) =>
-        offer(
-          goods[i] + " " + v,
-          products[crops.length + i].name + " · 1 por dia",
-          cost[i],
-          i,
-        ),
+      },
+      !s.extra[5],
+    );
+  }
+  function shop() {
+    heading("Terreno");
+    sale(
+      {
+        icon: "🟫",
+        title: s.land < 16 ? "Novo terreno" : "Todos os terrenos",
+        detail: s.land + " de 16 liberados",
+        bar: s.land / 16,
+      },
+      price(),
+      game.expand,
+      s.land >= 16,
+    );
+    heading("Sementes · leve 5, pague 4");
+    crops.forEach(([name, icon], i) => {
+      if (!i) return;
+      const locked = level(s) < i;
+      card({
+        icon,
+        title: name + " ×5",
+        detail: locked
+          ? "Disponível no nível " + i
+          : s.seeds[i] + " sementes guardadas",
+      })(
+        locked ? "🔒 Nível " + i : "🪙 " + packPrice(i),
+        () => game.pack(i),
+        locked || s.money < packPrice(i),
       );
-      offer("🍎 Macieira", "1 maçã por dia", game.prices.orchard, "orchard");
+    });
+    const offer = (
+      icon: string,
+      title: string,
+      detail: string,
+      p: number,
+      id: Purchase,
+    ) =>
+      sale(
+        { icon, title, detail },
+        p,
+        () => game.purchase(id),
+        typeof id === "number" ? s.pens[id] : s[id],
+      );
+    heading("Animais");
+    species.forEach((v, i) =>
       offer(
-        "💦 Irrigação",
-        "Rega diária automática",
-        game.prices.sprinkler,
-        "sprinkler",
-      );
-    } else if (tab === 2) {
-      $("stock").textContent =
-        "Venda por produto ou esvazie o celeiro. Reserve trigo para os animais.";
-      row("Celeiro", "Total em estoque · 🪙 " + total())(
-        "Vender tudo",
-        game.sell,
-        !total(),
-      );
-      const stock = [...s.stock, ...s.extra];
-      products.forEach(({ name, icon, price }, i) => {
-        const n = stock[i];
-        const add = row(
-          icon + " " + name + " ×" + n,
-          price + " moedas por unidade",
-        );
-        if (n) {
-          add("Vender 1", () => game.sale(i, 1));
-          if (n > 1) add("Lote · " + n * price, () => game.sale(i, n));
-        }
+        goods[i],
+        v,
+        products[crops.length + i].name + " · 1 por dia alimentado",
+        cost[i],
+        i,
+      ),
+    );
+    heading("Melhorias");
+    offer(
+      "🍎",
+      "Macieira",
+      "1 maçã por dia · acumula até " + appleLimit,
+      game.prices.orchard,
+      "orchard",
+    );
+    offer(
+      "💦",
+      "Irrigação",
+      "Rega toda manhã sem gastar energia",
+      game.prices.sprinkler,
+      "sprinkler",
+    );
+  }
+  function market() {
+    const stock = [...s.stock, ...s.extra];
+    if (!total()) {
+      card({
+        icon: "🧺",
+        title: "Celeiro vazio",
+        detail: "Colha, pesque ou alimente os animais para ter o que vender.",
       });
-    } else {
-      $("stock").textContent =
-        "Cada nível rende 10 moedas. Pacotes de milho no nível 2 e morango no 3.";
-      row(
-        "⭐ " + (s.xp % 50) + "/50 XP · Nível " + level(s),
-        "Colher +10 XP · Alimentar +5 XP",
-      );
-      for (const m of missions) {
-        const done = s.claimed.includes(m.id),
-          n = Math.min(m.target, s[m.key]);
-        row(
-          m.title,
-          n + "/" + m.target + " · +" + m.coins + " moedas · +15 XP",
-        )(
-          done ? "Recebido" : "Resgatar",
-          () => game.claim(m.id),
-          done || n < m.target,
-        );
-      }
-      row(
-        "Meta recorrente · " + (s.harvest % 10) + "/10",
-        "A cada 10 colheitas você ganha 30 moedas automaticamente.",
+      return;
+    }
+    card({
+      icon: "🏠",
+      title: "Celeiro inteiro",
+      detail: stock.reduce((a, b) => a + b, 0) + " produtos",
+    })("Tudo · 🪙 " + total(), game.sell);
+    products.forEach(({ name, icon, price }, i) => {
+      const n = stock[i];
+      if (!n) return;
+      const add = card({
+        icon,
+        title: name + " ×" + n,
+        detail: price + " moedas cada",
+      });
+      add("1", () => game.sale(i, 1));
+      if (n > 1) add("Todos · " + n * price, () => game.sale(i, n));
+    });
+  }
+  function goals() {
+    card({
+      icon: "⭐",
+      title: "Nível " + level(s) + " · " + (s.xp % 50) + "/50 XP",
+      detail: "Colher e pescar +10 XP · Alimentar animais +5 XP",
+      bar: (s.xp % 50) / 50,
+    });
+    card({
+      icon: "🔁",
+      title: "Meta recorrente · " + (s.harvest % 10) + "/10",
+      detail: "A cada 10 colheitas você ganha 30 moedas.",
+      bar: (s.harvest % 10) / 10,
+    });
+    const open = [...missions].sort(
+      (a, b) =>
+        Number(s.claimed.includes(a.id)) - Number(s.claimed.includes(b.id)),
+    );
+    for (const m of open) {
+      const done = s.claimed.includes(m.id),
+        n = Math.min(m.target, s[m.key]);
+      card({
+        icon: done ? "✅" : n < m.target ? "🎯" : "🎁",
+        title: m.title,
+        detail: n + "/" + m.target + " · +" + m.coins + " moedas · +15 XP",
+        bar: n / m.target,
+        done,
+      })(
+        done ? "Recebido" : "Resgatar",
+        () => game.claim(m.id),
+        done || n < m.target,
       );
     }
   }
-  $("menu").onclick = () => open(0);
-  $("goal").onclick = () => open(3);
-  $("sell").onclick = () => open(2);
+  function menu() {
+    const [icon, name, detail] = tabs[tab];
+    $("title").textContent = icon + " " + name;
+    $("stock").textContent = detail;
+    $("wallet").textContent = "🪙 " + s.money + "  ⚡ " + s.energy;
+    heads.forEach((el, i) =>
+      el.setAttribute("aria-pressed", String(i === tab)),
+    );
+    $("tools").replaceChildren();
+    [care, water, shop, market, goals][tab]();
+  }
+
   function update() {
+    const max = maxEnergy(s);
     $("cash").textContent = "🪙 " + s.money;
-    $("day").textContent = "Dia " + s.day;
+    $("day").textContent = "Dia " + s.day + " · " + period(s);
+    $("power").textContent = "⚡ " + s.energy + "/" + max;
+    $("charge").style.width = (s.energy / max) * 100 + "%";
+    $("energy").setAttribute("aria-valuenow", String(s.energy));
+    $("energy").setAttribute("aria-valuemax", String(max));
+    $("energy").classList.toggle("low", s.energy <= max * 0.2);
+    $("next").classList.toggle("ready", !s.energy);
     const ready = missions.filter(
       (m) => !s.claimed.includes(m.id) && s[m.key] >= m.target,
     ).length;
     $("goal").textContent =
-      "Nível " +
-      level(s) +
-      " · " +
-      (s.xp % 50) +
-      "/50 XP · " +
-      (ready ? "🎁 " + ready : "Missões");
+      "Nível " + level(s) + " · " + (s.xp % 50) + "/50 XP";
     $("goal").style.setProperty("--xp", (s.xp % 50) * 2 + "%");
-    $("sell").textContent = "Mercado · " + total();
+    // Bolinha nos menus em que há algo pronto para fazer agora.
+    const fishing =
+      s.fishGrowth >= fishDays
+        ? s.energy >= effort.fish
+        : !s.fishFed &&
+          s.stock[0] >= lakes[s.lake - 1].food &&
+          s.energy >= effort.feed;
+    const alerts = [
+      (!s.fed && s.stock[0] > 0 && s.energy >= effort.feed) ||
+        (s.apples > 0 && s.energy >= effort.pick),
+      fishing,
+      false,
+      false,
+      ready > 0,
+    ];
+    for (const list of [dock, heads])
+      list.forEach((el, i) => el.classList.toggle("alert", alerts[i]));
     $("buy").textContent =
-      s.land < 16 ? "+ Terreno · " + price() : "16 terrenos";
-    ($("buy") as HTMLButtonElement).disabled = s.land === 16;
-    $("seeds").innerHTML = crops
-      .map(
-        ([name, icon, cost, value, days], i) =>
-          '<button class="' +
-          (i === selected ? "on" : "") +
-          '"><i>' +
-          icon +
-          "</i>" +
-          name +
-          "<small>" +
-          (s.seeds[i] ? "×" + Number(s.seeds[i]) : cost || "Grátis") +
+      s.land < 16 ? "+ Terreno · 🪙 " + price() : "16 terrenos";
+    ($("buy") as HTMLButtonElement).disabled =
+      s.land === 16 || s.money < price();
+    $("seeds").replaceChildren(
+      ...crops.map(([name, icon, cost, , days], i) => {
+        const btn = document.createElement("button"),
+          img = document.createElement("i"),
+          sub = document.createElement("small");
+        img.textContent = icon;
+        sub.textContent =
+          (s.seeds[i] ? "×" + s.seeds[i] : cost ? "🪙 " + cost : "Grátis") +
           " · " +
           days +
-          "d</small></button>",
-      )
-      .join("");
-    [...$("seeds").children].forEach(
-      (el, i) =>
-        ((el as HTMLElement).onclick = () => {
+          "d";
+        btn.append(img, name, sub);
+        btn.setAttribute("aria-pressed", String(i === selected));
+        btn.onclick = () => {
           selected = i;
-          say("Toque na terra para plantar " + crops[i][0].toLowerCase());
+          say("Toque na terra para plantar " + name.toLowerCase());
           update();
-        }),
+        };
+        return btn;
+      }),
     );
     $("info").textContent =
-      "Venda por unidade: " +
+      crops[selected][0] +
+      " vende por " +
       crops[selected][3] +
-      "  ·  Celeiro " +
-      s.stock.map((v, i) => crops[i][1] + v).join(" ");
-
+      " · " +
+      s.stock[selected] +
+      " no celeiro";
     $("saved").textContent = sync()
-      ? "✓ Salvo neste navegador"
+      ? "✓ Salvo"
       : "Só nesta sessão";
+    if (panel.open) menu();
   }
   function run(fn: () => string | undefined) {
     const message = fn();
     if (message) say(message);
     update();
   }
-  $("next").onclick = () => run(game.advance);
-
+  $("goal").onclick = () => open(4);
   $("buy").onclick = () => run(game.expand);
+  // Salva o novo dia logo que a tela escurece, antes de amanhecer.
+  $("next").onclick = () => {
+    if (sleeping) return;
+    sleeping = true;
+    const veil = $("night");
+    veil.firstElementChild!.textContent = "🌙 Boa noite...";
+    veil.classList.add("on");
+    setTimeout(() => {
+      run(game.advance);
+      veil.firstElementChild!.textContent = "🌅 Dia " + s.day;
+    }, 500);
+    setTimeout(() => {
+      veil.classList.remove("on");
+      sleeping = false;
+    }, 1300);
+  };
   update();
-  return (i: number) => run(() => game.plot(i, selected));
+  return (target: Target) => {
+    if (sleeping) return;
+    if (target === "tree") run(game.pick);
+    else if (target === "lake")
+      run(s.fishGrowth >= fishDays ? game.fish : game.feedFish);
+    else run(() => game.plot(target, selected));
+  };
 }

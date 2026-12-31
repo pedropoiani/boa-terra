@@ -1,19 +1,24 @@
 <!doctype html>
 <html lang="pt-BR">
-<script type="module" crossorigin src="./assets/index-BLFmGu3r.js"></script>
-<link rel="stylesheet" crossorigin href="./assets/index-CYKeLNtY.css">
+<script type="module" crossorigin src="./assets/index-DivvnREK.js"></script>
+<link rel="stylesheet" crossorigin href="./assets/index-Cev-iSz1.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>Boa Terra 3D</title>
   <header>
-    <strong>Boa Terra<small>FAZENDA • 0.6.0</small></strong
-    ><span id="day"></span><b id="cash"></b>
+    <strong>Boa Terra<small>FAZENDA • 0.7.0</small></strong
+    ><span class="today"><span id="day"></span><small id="saved"></small></span><b id="cash"></b>
   </header>
   <main>
     <canvas></canvas>
-    <button id="goal"></button>
+    <div id="hud">
+      <button id="goal"></button>
+      <div id="energy" role="meter" aria-label="Energia" aria-valuemin="0">
+        <span id="power"></span><i id="charge"></i>
+      </div>
+    </div>
     <aside>
       <button id="build" aria-label="Construir">🔨</button>
       <button id="plus">+</button><button id="minus">−</button
@@ -36,17 +41,16 @@
     <div class="row" id="seeds"></div>
     <div id="info"></div>
     <div class="row actions">
-      <button id="next">☀ Próximo dia</button><button id="sell"></button>
+      <button id="next">🌙 Dormir</button><button id="buy"></button>
     </div>
-    <div class="row bottom">
-      <button id="menu">🐮 Fazenda · Loja</button><span id="saved"></span
-      ><button id="buy"></button>
-    </div>
+    <nav id="dock" aria-label="Menus"></nav>
   </footer>
-  <dialog id="panel">
+  <div id="night" aria-live="polite"><span></span></div>
+  <dialog id="panel" aria-labelledby="title">
     <div class="row">
       <h2 id="title">Minha fazenda</h2>
-      <button id="closePanel">Fechar</button>
+      <span id="wallet"></span>
+      <button id="closePanel" aria-label="Fechar">✕</button>
     </div>
     <nav id="tabs"></nav>
     <p id="notice" role="status"></p>

@@ -204,11 +204,14 @@ export function animalMotion(node: Group, index: number) {
   }
 
   let pose: ReturnType<typeof bind> | undefined;
-  return (dt: number) => {
+  // Dormindo, termina o passeio atual e fica parado até amanhecer.
+  return (dt: number, asleep = false) => {
     if (!node.visible || !node.children.length) return;
     pose ??= bind();
     time += dt;
-    age += dt;
+    if (asleep && action === "rest")
+      age = Math.max(age, Math.min(age + dt, duration * (bird ? 0.97 : 0.5)));
+    else age += dt;
     while (age >= duration) advance();
     pose();
   };

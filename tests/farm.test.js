@@ -41,7 +41,7 @@ test("Dados anteriores mantêm estoque e terrenos", () => {
   game.feed();
   game.advance();
   game.advance();
-  assert.deepEqual(s.extra, [1, 1, 0, 0, 0]);
+  assert.deepEqual(s.extra, [1, 1, 0, 0, 0, 0]);
   assert.equal(s.money, 25);
   assert.equal(s.land, 12);
   assert.equal(s.stock[0], 1);

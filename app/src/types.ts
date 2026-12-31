@@ -20,6 +20,14 @@ export interface FarmState {
   water: number;
   sprinkler: boolean;
   orchard: boolean;
+  energy: number;
+  apples: number;
+  lake: number;
+  fishFed: boolean;
+  fishGrowth: number;
+  fished: number;
 }
 export type Lookup = (id: string) => HTMLElement;
+// Terreno (índice), lago ou macieira tocados no mapa.
+export type Target = number | "lake" | "tree";
 export type Purchase = number | "orchard" | "sprinkler";

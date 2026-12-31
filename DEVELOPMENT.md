@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.6.0
+# Boa Terra 3D · 0.7.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -24,7 +24,7 @@ O comando opcional npm run models recria os seis originais a partir de scripts/m
 - types.ts define os dados salvos. storage.ts mantém boaTerraV1 no navegador. Mudanças de domínio ou navegador não transferem partidas.
 - catalog.ts define custos, tempos e produtos. Acrescente cultivos no final para preservar índices antigos. Atualize o estoque em storage.ts, o desenho em view/scene.ts e os testes.
 - farm.ts implementa as regras sem depender de WebGL ou do DOM. ui.ts liga os comandos aos botões.
-- view/controls.ts controla gestos e câmera. view/landscape.ts desenha o cenário. view/scene.ts coordena iluminação, animação e cultivos.
+- view/controls.ts controla gestos e câmera. view/landscape.ts desenha o cenário, view/lake.ts o lago e view/daylight.ts a luz do dia e da noite. view/scene.ts coordena iluminação, animação e cultivos.
 
 Antes de publicar, confirme em tela estreita que a pinça e o arraste não plantam, venda uma colheita, recarregue e confira o saldo. Confira também os seis GLBs na aba de rede.
 
@@ -43,3 +43,13 @@ As partidas antigas recebem 10 XP por colheita registrada, mantendo o nível ant
 O adaptador local createFarm envia comandos serializáveis para applyCommand em farm.ts. Cada comando inclui farmId, revision e action. O catálogo e economy.ts determinam preços e recompensas. Uma revisão aceita é consumida mesmo quando a ação não rende nada. Comandos antigos ou de outra fazenda são rejeitados. O editor de construções ainda altera o layout local e incrementa a revisão separadamente.
 
 Para o futuro servidor, autentique o jogador, confira o acesso à fazenda e valide o formato do comando. Carregue o estado confiável, aplique o comando e persista com comparação atômica da revisão. Em conflito, devolva o estado atualizado. O ID local não autentica ninguém. Ainda não há servidor, sincronização de abas ou contas online.
+
+## Dia, energia e lago na versão 0.7
+
+Plantar, colher, regar, alimentar, pescar e colher maçãs gastam energia (effort em catalog.ts). Vender, comprar e construir não gastam. O máximo é 20 no nível 1 e cresce 2 por nível até 40. A hora do dia vem da energia restante (daytime em economy.ts), sem relógio. Dormir envia o comando advance, que vira o dia e recarrega a energia. Partidas antigas recebem a energia cheia do seu nível.
+
+A macieira guarda até 3 maçãs e precisa ser colhida. O cardume precisa de 2 dias alimentados para a pesca e espera sem perda quando não é alimentado. Os tamanhos, preços e rendimentos ficam em lakes. O peixe ocupa a posição 5 de extra.
+
+As áreas ocupadas ficam em zones, em app/src/layout.ts, usadas pela construção e pelo cenário. Ao acrescentar um objeto fixo, registre a área ali. O lago reserva desde o início o espaço do tamanho máximo. settle leva peças salvas em áreas ocupadas ao ponto livre mais próximo.
+
+À noite são ligadas só três luzes reais, sem sombra. Os clarões dos lampiões, inclusive os do jogador, são desenhados no chão.
