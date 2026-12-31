@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.9.1
+# Boa Terra 3D · 0.10.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -62,4 +62,20 @@ storage.ts mantém três chaves: boaTerraV1 (partida), boaTerraV1-reserva (cópi
 
 Não há mais cabeçalho. app/src/hud.ts escreve nível, dinheiro, dia e energia sobre a fazenda e dispara os efeitos de ganho, gasto e subida de nível. As animações ficam no fim de app/styles/game.css e são desligadas quando o aparelho pede menos movimento. Os cartões só entram animados ao abrir ou trocar de aba.
 
-As versões seguem subdividindo a 0.9 até a decisão de lançar a 1.0. O número aparece em package.json, package-lock.json e app/index.html.
+As versões seguem abaixo da 1.0 até a decisão de lançá-la. O número aparece em package.json, package-lock.json e app/index.html.
+
+## Clima e fazenda viva na versão 0.10
+
+weather.ts calcula o tempo a partir de farmId e do dia, sem salvar nada: recarregar não muda o resultado e um servidor chega ao mesmo valor. Cada bloco de 5 dias tem uma ou duas chuvas, e o primeiro dia é sempre de sol. Mudar o cálculo muda a previsão das partidas em andamento.
+
+Ao amanhecer com chuva ou tempestade, a lavoura avança um dia sem gastar energia, somando com a irrigação. Isso conta como a rega do dia. O que é plantado na chuva já nasce um dia adiantado, menos o trigo.
+
+A hora do dia continua vindo da energia. view/climate.ts desenha chuva, respingos, poças, nuvens e neblina, e devolve o clima do momento, que view/daylight.ts usa na luz. O relâmpago é um clarão único e suave, desligado quando o aparelho pede menos movimento. Os vidros de janela usam windowGlass e os lampiões lampGlass, ambos em view/build.ts.
+
+Os animais sorteiam o que fazer pelos pesos em view/animals.ts, um para tempo seco e outro para chuva. Deitar só abaixa o corpo: as patas continuam no lugar.
+
+## Desempenho na versão 0.10
+
+view/merge.ts junta as peças foscas de cada modelo em uma malha com cor nos vértices. As cores dos materiais do GLB são respeitadas, mas texturas, transparência e rugosidades diferentes não. Ao trocar um modelo por um com texturas, retire-o de compact. Os olhos são reconhecidos pela posição na cabeça.
+
+view/quality.ts mede os quadros e reduz nitidez, sombra e gotas quando o aparelho não acompanha 30 quadros por segundo. Só desce, e recomeça no máximo a cada abertura do jogo.

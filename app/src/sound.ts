@@ -1,4 +1,6 @@
 import type { FarmState, Lookup } from "./types";
+import { daytime } from "./economy";
+import { rains } from "./weather";
 import { lakeShape } from "./layout";
 
 const key = "boaTerra.audio.v1";
@@ -53,6 +55,8 @@ export function soundscape(s: FarmState, $: Lookup) {
   const status = $("audioStatus");
   const mute = $("mute");
   const rain = $("rain") as HTMLInputElement;
+  // Chove na fazenda ou o jogador deixou o som de chuva sempre ligado.
+  const wet = () => p.rain || rains(s);
   function volume(node: GainNode, value: number) {
     node.gain.setTargetAtTime(value, node.context.currentTime, 0.035);
   }
@@ -61,13 +65,13 @@ export function soundscape(s: FarmState, $: Lookup) {
     mute.setAttribute("aria-pressed", String(p.mute));
     rain.checked = p.rain;
     for (const [k, b] of buses) volume(b, p.mute ? 0 : p[k] / 100);
-    if (loops.has("chuva")) volume(loops.get("chuva")!, p.rain ? 0.48 : 0);
+    if (loops.has("chuva")) volume(loops.get("chuva")!, wet() ? 0.48 : 0);
     if (ctx && !p.mute) {
       if (p.music) void play("musica", "music", 0.66, true);
       if (p.nature) {
         void play("campo", "nature", 0.54, true);
         void play("lago", "nature", water(), true);
-        if (p.rain) void play("chuva", "nature", 0.48, true);
+        if (wet()) void play("chuva", "nature", 0.48, true);
       }
     }
   }
@@ -142,7 +146,7 @@ export function soundscape(s: FarmState, $: Lookup) {
       src.buffer = buffer;
       src.loop = loop;
       src.playbackRate.value = rate;
-      node.gain.value = name === "chuva" && !p.rain ? 0 : gain;
+      node.gain.value = name === "chuva" && !wet() ? 0 : gain;
       src.connect(node).connect(buses.get(bus)!);
       src.start();
       if (loop) loops.set(name, node);
@@ -176,7 +180,10 @@ export function soundscape(s: FarmState, $: Lookup) {
           buses.set(k, node);
         }
         apply();
-        setInterval(animal, 18000);
+        // À noite os animais dormem em silêncio.
+        setInterval(() => {
+          if (daytime(s) < 0.85) animal();
+        }, 18000);
       }
       if (ctx.state !== "running") void ctx.resume().catch(() => {});
     } catch {
@@ -223,7 +230,7 @@ export function soundscape(s: FarmState, $: Lookup) {
     sync() {
       const old = last;
       last = snapshot();
-      if (last.day !== old.day) return;
+      if (last.day !== old.day) return apply();
       if (last.plants !== old.plants || last.apples < old.apples)
         void play(
           "colheita",

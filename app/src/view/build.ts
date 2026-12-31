@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { kinds, available, size, type Item } from "../layout";
+import { merge } from "./merge";
 import { gestures } from "./controls";
 import { save } from "../storage";
 import type { FarmState, Lookup } from "../types";
@@ -14,8 +15,34 @@ export const lampGlass = new T.MeshStandardMaterial({
   emissiveIntensity: 0,
 });
 materials.set(glass, lampGlass);
+// Janelas: vidro azulado de dia, aceso à noite.
+export const windowGlass = new T.MeshStandardMaterial({
+  color: 0x9fd0df,
+  emissive: 0xffa632,
+  emissiveIntensity: 0,
+  roughness: 0.3,
+});
+function light(mat: T.Material, at: number[], size: number[]) {
+  const mesh = new T.Mesh(box, mat);
+  mesh.position.set(at[0], at[1], at[2]);
+  mesh.scale.set(size[0], size[1], size[2]);
+  return mesh;
+}
+// Luzes do celeiro e do silo, que vêm prontos do Blender.
+export function wire([barn, silo]: T.Group[]) {
+  for (const x of [-1.25, 1.25])
+    barn.add(light(windowGlass, [x, 1.2, 1.44], [0.5, 0.63, 0.06]));
+  barn.add(light(lampGlass, [0, 1.92, 1.53], [0.22, 0.2, 0.2]));
+  silo.add(light(lampGlass, [0, 3.62, 0], [0.2, 0.2, 0.2]));
+}
+const shapes = new Map<number, T.Group>();
 function furniture(k: number) {
-  const group = new T.Group();
+  if (!shapes.has(k)) shapes.set(k, assemble(k));
+  return shapes.get(k)!.clone();
+}
+function assemble(k: number) {
+  const group = new T.Group(),
+    parts: T.Mesh[] = [];
   function add(
     c: number,
     x: number,
@@ -33,7 +60,8 @@ function furniture(k: number) {
     mesh.scale.set(w, h, d);
     mesh.rotation.z = r;
     mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+    if (c === glass) group.add(mesh);
+    else parts.push(mesh);
   }
   const cream = 0xffeab4,
     wood = 0x98562e;
@@ -53,6 +81,9 @@ function furniture(k: number) {
       add(cream, 0.44 * side, 0.43, 0.65, 0.09, 0.86, 0.08);
     }
     add(cream, 0, 0.91, 0.65, 1, 0.1, 0.08);
+    for (const side of [-1, 1])
+      group.add(light(windowGlass, [side * 0.76, 0.6, 0], [0.06, 0.38, 0.46]));
+    group.add(light(lampGlass, [0, 1.07, 0.7], [0.17, 0.17, 0.17]));
   } else if (k === 6 || k === 7) {
     for (const side of [-1, 1])
       add(
@@ -78,6 +109,7 @@ function furniture(k: number) {
     add(glass, 0, 1.53, 0, 0.41, 0.49, 0.41);
     add(0x244956, 0, 1.84, 0, 0.54, 0.16, 0.54);
   }
+  group.add(merge(parts));
   return group;
 }
 export function construction(
@@ -87,6 +119,7 @@ export function construction(
   base: T.Group[],
   changed: () => void,
 ) {
+  wire(base);
   const nodes = [...base],
     select = $("piece") as HTMLSelectElement,
     ok = $("place") as HTMLButtonElement;

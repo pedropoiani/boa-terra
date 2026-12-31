@@ -1,5 +1,8 @@
 import { animalMotion } from "./animals";
 import { construction } from "./build";
+import { climate } from "./climate";
+import { governor } from "./quality";
+import { weather } from "../weather";
 import { daylight } from "./daylight";
 import { pond } from "./lake";
 import type { FarmState, Lookup, Target } from "../types";
@@ -26,7 +29,10 @@ export function createView(
     $("hint").textContent = "Ative o WebGL ou abra o arquivo no Chrome.";
     throw e;
   }
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  const sharpen = () =>
+    renderer.setPixelRatio(Math.min(quality.level.ratio, devicePixelRatio));
+  const quality = governor(sharpen);
+  sharpen();
   scene.background = new T.Color(0xa5d574);
   const sky = new T.HemisphereLight(0xfffbea, 0xd5e8be, 1.8);
   scene.add(sky);
@@ -34,6 +40,8 @@ export function createView(
   sun.position.set(-6, 12, 5);
   scene.add(sun);
   renderer.shadowMap.enabled = true;
+  // A sombra é refeita em quadros alternados, no laço de animação.
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -43,26 +51,28 @@ export function createView(
     top: 13,
     bottom: -13,
     near: 0.2,
-    far: 36,
+    far: 42,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = 0.035;
-  sun.shadow.bias = -0.00035;
-  const clock = { value: 0 };
+  sun.shadow.normalBias = 0.05;
+  sun.shadow.bias = -0.0009;
+  const clock = { value: 0 },
+    breeze = { value: 1 };
   const leaves = new T.MeshStandardMaterial({ roughness: 0.92 });
   const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
   for (const mat of [leaves, depth])
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.windTime = clock;
+      shader.uniforms.breeze = breeze;
       shader.vertexShader =
-        "uniform float windTime;\n" +
+        "uniform float windTime, breeze;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
           `
  #include <begin_vertex>
  vec3 origin=instanceMatrix[3].xyz;
  float gust=sin(windTime*1.9+origin.x*.64+origin.z*.38);
- transformed.x+=gust*(0.5+position.y)*.084;
+ transformed.x+=gust*(0.5+position.y)*.084*breeze;
  `,
         );
     };
@@ -135,7 +145,7 @@ export function createView(
       ...a: [number, number, number, number, number, number, number, number?]
     ) => piece(disc, ...a);
 
-  const { base, animals } = loadModels(scene);
+  const { base, animals, ready } = loadModels(scene);
   const build = construction(scene, s, $, base, () => {
     farm();
     sound.build();
@@ -148,28 +158,47 @@ export function createView(
     if (Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 1.15)
       return "lake";
   }
-  const readCamera = controls(canvas, camera, $, onTap, spot, draw, build);
+  const readCamera = controls(canvas, camera, $, onTap, spot, request, build);
   const kit = { B, O, D, piece, cone, flush };
   const { tree, meadow } = landscape(kit);
   const lake = pond(scene);
   const light = daylight(scene, sun, sky);
+  const air = climate(scene);
   let phase = daytime(s),
     day = s.day;
   const motions = animals.map(animalMotion);
-  let last = 0;
+  let last = 0,
+    frames = 0,
+    dirty = false,
+    today = weather(s);
+  // Gestos só pedem um quadro novo: vários toques viram um único desenho.
+  function request() {
+    dirty = true;
+  }
+  void ready.then(() => light.warm(() => renderer.compile(scene, camera)));
   renderer.setAnimationLoop((ms) => {
-    if (ms - last < 32 || document.hidden) return;
+    if (document.hidden) return;
+    const gap = ms - last;
+    // 30 quadros por segundo; ao girar a câmera, até 60 se o aparelho aguentar.
+    if (gap < 32 && !(dirty && quality.level.ratio === 2)) return;
+    if (!dirty) quality.frame(gap);
+    dirty = false;
     const dt = Math.min(0.08, (ms - last) / 1000);
     last = ms;
     let t = ms * 0.001;
     clock.value = t;
     phase += (daytime(s) - phase) * (1 - Math.exp(-dt * 1.8));
-    const night = light.set(phase, t);
+    const mood = air.step(dt, t, phase, today, quality.level.rain);
+    breeze.value = 1 + 0.35 * mood.cloud + 0.7 * mood.rain;
+    const night = light.set(phase, t, mood);
     animals.forEach((a, i) => {
       a.visible = s.pens[Math.max(0, i - 1)];
-      motions[i](dt, night > 0.6);
+      // As galinhas se recolhem primeiro.
+      motions[i](dt, night > (i < 2 ? 0.3 : 0.6), mood.rain > 0.2);
     });
     lake.animate(t);
+    if (frames++ % quality.level.shadow === 0)
+      renderer.shadowMap.needsUpdate = true;
     draw();
   });
   let plants: T.Group | undefined;
@@ -180,8 +209,12 @@ export function createView(
     }
     build.sync();
     // Um novo dia começa já amanhecendo, sem rebobinar a noite.
-    if (day !== s.day) phase = daytime(s);
+    if (day !== s.day) {
+      phase = daytime(s);
+      air.reset();
+    }
     day = s.day;
+    today = weather(s);
     lake.sync(s);
     light.sync(s);
     meadow(s.layout, s.lake);
@@ -212,9 +245,11 @@ export function createView(
           B(0xd6ed95, x, 0.08, z, k ? 0.54 : 0.13, 0.03, k ? 0.13 : 0.54);
         continue;
       }
-      B(0x83462a, x, 0.13, z, 1.94, 0.27, 1.92);
+      // Terra regada, pela chuva ou à mão, fica mais escura.
+      const wet = s.water === s.day;
+      B(wet ? 0x693520 : 0x83462a, x, 0.13, z, 1.94, 0.27, 1.92);
       for (let j = -1; j <= 1; j++)
-        B(0xbe7344, x + j * 0.58, 0.22, z, 0.56, 0.26, 1.82);
+        B(wet ? 0x935233 : 0xbe7344, x + j * 0.58, 0.22, z, 0.56, 0.26, 1.82);
       if (!f) continue;
       let t = f.type,
         p = Math.min(1, (s.day - f.start) / crops[t][4]),
@@ -256,7 +291,8 @@ export function createView(
       }
     }
     plants = flush();
-    draw();
+    renderer.shadowMap.needsUpdate = true;
+    request();
   }
   function draw() {
     let { angle, tilt, zoom } = readCamera();
@@ -289,6 +325,7 @@ export function createView(
   }
   new ResizeObserver(() => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    air.resize(canvas.clientWidth);
     draw();
   }).observe(canvas);
   return farm;

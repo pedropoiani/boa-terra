@@ -9,6 +9,7 @@ import {
   order,
   values,
 } from "./catalog";
+import { rains } from "./weather";
 import { claim, level, maxEnergy, pack, sellProduct } from "./economy";
 function rules(s: FarmState) {
   const price = () => 50 + 30 * (s.land - 9);
@@ -134,8 +135,16 @@ function rules(s: FarmState) {
       s.energy -= effort.plot;
       if (s.seeds[t]) s.seeds[t]--;
       else s.money -= c[2];
-      s.fields[i] = { type: t, start: s.day };
-      say(c[0] + " · colha no dia " + (s.day + c[4]));
+      // Na chuva a muda já nasce regada. O trigo leva só um dia e não adianta.
+      const wet = rains(s) && c[4] > 1;
+      const start = s.day - (wet ? 1 : 0);
+      s.fields[i] = { type: t, start };
+      say(
+        c[0] +
+          " · colha no dia " +
+          (start + c[4]) +
+          (wet ? " · 🌧️ a chuva adiantou" : ""),
+      );
     }
     return message;
   }
@@ -151,12 +160,17 @@ function rules(s: FarmState) {
     s.fishFed = false;
     s.energy = maxEnergy(s);
     if (s.sprinkler) water();
+    // A chuva soma com a irrigação: ninguém perde por já ter regadores.
+    const wet = rains(s),
+      growing = s.fields.some(Boolean);
+    if (wet) water();
+    const news = wet && growing ? "🌧️ A chuva regou a lavoura! " : "";
     let n = s.fields.filter(
       (f) => f && s.day - f.start >= crops[f.type][4],
     ).length;
     return n
-      ? n + " prontos! Toque na base da planta para colher."
-      : "Dia " + s.day + " · toque na terra para plantar";
+      ? news + n + " prontos! Toque na base da planta para colher."
+      : news + "Dia " + s.day + " · toque na terra para plantar";
   }
   function sell() {
     let n = total();

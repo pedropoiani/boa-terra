@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { FarmState } from "../types";
 import { fishDays, lakes } from "../catalog";
+import { merge } from "./merge";
 import { lakeShape } from "../layout";
 
 const edge = (a: number) =>
@@ -53,16 +54,18 @@ function put(
   return mesh;
 }
 function koi(i: number) {
-  const body = new T.Group();
+  const body = new T.Group(),
+    trunk = new T.Group();
   const main = [mats.orange, mats.white, mats.gold][i % 3];
-  put(body, "ball", main, [0, 0, 0], [0.2, 0.15, 0.48]);
+  put(trunk, "ball", main, [0, 0, 0], [0.2, 0.15, 0.48]);
   put(
-    body,
+    trunk,
     "ball",
     i % 3 === 1 ? mats.orange : mats.white,
     [0, 0.035, 0.05],
     [0.14, 0.11, 0.2],
   );
+  body.add(merge(trunk.children as T.Mesh[], false));
   const tail = new T.Group();
   tail.position.z = -0.2;
   put(tail, "fin", main, [0, 0, -0.1], [0.24, 0.24, 0.05]).rotation.x =
@@ -113,6 +116,8 @@ export function pond(scene: T.Scene) {
     layer(mats.sand, 1, 0.24, 0.035);
     layer(mats.water, 1, 0, 0.06);
     layer(mats.deep, 0.72, 0, 0.08);
+    // Pedras, plantas e píer não se movem: viram uma malha só.
+    const still = new T.Group();
 
     const dock = Math.PI / 2;
     const count = 12 + level * 5;
@@ -122,48 +127,57 @@ export function pond(scene: T.Scene) {
       const [px, pz] = at(a, 1, 0.08);
       const w = 0.24 + 0.1 * Math.sin(i * 4.1);
       const rock = put(
-        group,
+        still,
         "rock",
         i % 3 ? mats.stone : mats.dark,
         [px, 0.09, pz],
         [w, w * 0.75, w],
       );
       rock.rotation.y = i;
-      rock.castShadow = true;
     }
     for (const a of [3.5, 3.75, 5.3, 5.5].slice(0, level + 1))
       for (let j = 0; j < 3; j++) {
         const [px, pz] = at(a + j * 0.07, 0.93);
         const h = 0.6 + 0.13 * j;
-        put(group, "box", mats.reed, [px, h / 2, pz], [0.045, h, 0.045]);
-        put(group, "disc", mats.tip, [px, h, pz], [0.09, 0.2, 0.09]);
+        put(still, "box", mats.reed, [px, h / 2, pz], [0.045, h, 0.045]);
+        put(still, "disc", mats.tip, [px, h, pz], [0.09, 0.2, 0.09]);
       }
     for (let i = 0; i < level + 2; i++) {
       const [px, pz] = at(2.5 + i * 0.75 + (i > 1 ? 1.6 : 0), 0.78);
-      put(group, "disc", mats.pad, [px, 0.1, pz], [0.36, 0.03, 0.34]);
+      put(still, "disc", mats.pad, [px, 0.1, pz], [0.36, 0.03, 0.34]);
       if (i % 2) continue;
-      put(group, "ball", mats.bloom, [px, 0.16, pz], [0.15, 0.13, 0.15]);
+      put(still, "ball", mats.bloom, [px, 0.16, pz], [0.15, 0.13, 0.15]);
     }
     // Píer na margem da frente, ligado ao caminho de pedras.
     const front = rz * edge(dock) + 0.32;
     for (let i = 0; i < 5; i++)
       put(
-        group,
+        still,
         "box",
         mats.wood,
         [0, 0.24, front - 0.1 - i * 0.21],
         [0.78, 0.07, 0.18],
-      ).castShadow = true;
+      );
     for (const side of [-1, 1])
       for (const back of [0.1, 0.94])
         put(
-          group,
+          still,
           "box",
           mats.post,
           [side * 0.4, 0.24, front - back],
           [0.1, 0.48, 0.1],
-        ).castShadow = true;
+        );
 
+    const fixed = merge(still.children as T.Mesh[]);
+    outlines.push(fixed.geometry);
+    group.add(fixed);
+    fish.forEach(({ body }) =>
+      body.traverse((o) => {
+        // Só a geometria juntada é própria de cada peixe.
+        if (o instanceof T.Mesh && !Object.values(shapes).includes(o.geometry))
+          o.geometry.dispose();
+      }),
+    );
     fish = Array.from({ length: lakes[level - 1].fish }, (_, i) => koi(i));
     fish.forEach((f) => group.add(f.body));
     ripples = fish.map(() =>

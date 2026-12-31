@@ -15,6 +15,7 @@ import {
   packPrice,
   products,
 } from "./economy";
+import { rains, skies, weather } from "./weather";
 import { hud } from "./hud";
 const tabs = [
   ["🐔", "Cuidados", "Alimente os animais e cuide da lavoura."],
@@ -140,6 +141,13 @@ export function interfaceFor(
   }
 
   function care() {
+    const [name, icon, effect] = skies[weather(s)],
+      [soon, soonIcon] = skies[weather({ ...s, day: s.day + 1 })];
+    card({
+      icon,
+      title: "Hoje: " + name.toLowerCase(),
+      detail: effect + " Amanhã: " + soonIcon + " " + soon.toLowerCase() + ".",
+    });
     card({
       icon: "🐔",
       title: "Animais",
@@ -156,7 +164,9 @@ export function interfaceFor(
     card({
       icon: "💧",
       title: "Lavoura",
-      detail: s.sprinkler
+      detail: rains(s) && s.water === s.day
+        ? "A chuva já regou tudo hoje"
+        : s.sprinkler
         ? "Rega automática ao amanhecer"
         : "Adianta o crescimento em 1 dia · ⚡" + effort.water,
       done: wet,
@@ -485,7 +495,7 @@ export function interfaceFor(
     veil.classList.add("on");
     setTimeout(() => {
       run(game.advance);
-      veil.firstElementChild!.textContent = "🌅 Dia " + s.day;
+      veil.firstElementChild!.textContent = "🌅 Dia " + s.day + " · " + skies[weather(s)].slice(0, 2).reverse().join(" ");
     }, 500);
     setTimeout(() => {
       veil.classList.remove("on");

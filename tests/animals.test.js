@@ -75,6 +75,28 @@ for (const [i, name] of [
       Math.hypot(pos.x - animal.position.x, pos.z - animal.position.z) < 1e-9,
     );
     assert.ok(distance > 1);
+    // Deitado ou na chuva, as patas não afundam nem escorregam.
+    const steady = (asleep, rain) => {
+      move(1 / 30, asleep, rain);
+      let planted = 0;
+      legs.forEach((leg, j) => {
+        const foot = leg.localToWorld(new Vector3(0, -0.545, 0.05));
+        assert.ok(foot.y >= 0);
+        if (foot.y < 0.0051 * scale) {
+          planted++;
+          if (last[j].y < 0.0051 * scale)
+            assert.ok(last[j].distanceTo(foot) < 0.001);
+        }
+        last[j].copy(foot);
+      });
+      assert.ok(planted >= 1);
+    };
+    legs.forEach((leg, j) =>
+      last[j].copy(leg.localToWorld(new Vector3(0, -0.545, 0.05))),
+    );
+    assert.ok(animal.position.y < -0.15 * scale, "deita para dormir");
+    for (let k = 0; k < 1800; k++) steady(false, true);
+    for (let k = 0; k < 300; k++) steady(true, true);
     if (i < 2) assert.ok(lowest > 0.17 && lowest < 0.23);
   });
 }

@@ -43,16 +43,44 @@ const centers = [
   [5.8, -1.25],
 ];
 
+// O que cada espécie faz parada, com o peso de cada escolha no sorteio.
+type Habit = "graze" | "look" | "sit" | "shake";
+const habits: Record<Habit, number>[] = [
+  { graze: 6, look: 2, sit: 2, shake: 1 },
+  { graze: 5, look: 3, sit: 1, shake: 2 },
+  { graze: 5, look: 3, sit: 2, shake: 1 },
+  { graze: 6, look: 1, sit: 2, shake: 1 },
+  { graze: 6, look: 2, sit: 1, shake: 1 },
+];
+// Na chuva as aves e a ovelha se sacodem, a vaca se deita e o porco aproveita
+// a lama.
+const soaked: Record<Habit, number>[] = [
+  { graze: 2, look: 1, sit: 3, shake: 5 },
+  { graze: 2, look: 1, sit: 3, shake: 5 },
+  { graze: 2, look: 2, sit: 5, shake: 2 },
+  { graze: 4, look: 0, sit: 6, shake: 2 },
+  { graze: 2, look: 2, sit: 2, shake: 5 },
+];
+function choose(weights: Record<Habit, number>) {
+  const list = Object.entries(weights) as [Habit, number][];
+  let left = Math.random() * list.reduce((n, [, w]) => n + w, 0);
+  return (list.find(([, w]) => (left -= w) < 0) ?? list[0])[0];
+}
+
 export function animalMotion(node: Group, index: number) {
   const bird = index < 2;
   const route = routes[index],
     [cx, cz] = centers[index];
   const scale = node.scale.x;
-  const cadence = [0.235, 0.26, 0.43, 0.32, 0.37][index];
+  const stride = [0.235, 0.26, 0.43, 0.32, 0.37][index];
   let point = 0,
     age = 0,
     time = index * 2,
-    visit = index;
+    visit = index,
+    cadence = stride,
+    habit: Habit = "graze",
+    sleep = 0,
+    wet = false;
   let action: "rest" | "turn" | "walk" = "rest";
   let duration = [1.45, 2.7, 3.6, 2.1, 4.2][index],
     beats = 1;
@@ -68,13 +96,26 @@ export function animalMotion(node: Group, index: number) {
     if (action === "walk") {
       action = "rest";
       visit++;
-      duration = (bird ? 1.65 : 3.1) + Math.random() * 1.8;
+      // Às vezes emenda outro passeio, sem parar para comer.
+      habit = choose((wet ? soaked : habits)[index]);
+      duration =
+        habit === "sit"
+          ? (bird ? 5 : 9) + Math.random() * 6
+          : habit === "shake"
+            ? 1.5
+            : habit === "look"
+              ? 1 + Math.random() * 1.6
+              : (bird ? 1.65 : 3.1) + Math.random() * 1.8;
       return;
     }
     const [x, z] = route[point];
     if (action === "rest") {
       action = "turn";
-      point = (point + 1) % route.length;
+      // Qualquer outro ponto do pasto, e na chuva com mais pressa.
+      point =
+        (point + 1 + Math.floor(Math.random() * (route.length - 1))) %
+        route.length;
+      cadence = stride * (wet ? 0.8 : 0.92 + Math.random() * 0.2);
       const [nx, nz] = route[point];
       const delta = Math.atan2(nx - x, nz - z) - yaw;
       turn = Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -92,6 +133,7 @@ export function animalMotion(node: Group, index: number) {
     const head = node.getObjectByName("head")!;
     const neck = head.position.clone();
     const tail = node.getObjectByName("tail")!;
+    const eyes = node.getObjectByName("eyes");
     const wings = ["wingL", "wingR"].map((name) => node.getObjectByName(name));
     const legs = (bird ? ["LF", "RF"] : ["LB", "LF", "RB", "RF"]).map(
       (id, i) => {
@@ -114,21 +156,38 @@ export function animalMotion(node: Group, index: number) {
       node.rotation.y = angle;
       const weight = resting ? 0 : Math.sin((Math.PI * beat) / beats);
       const step = wave(beat) * weight;
-      const idle = Math.sin(time * 2.7);
       const u = age / duration;
-      const peck = !resting
+      const rest = (h: Habit) => (resting && habit === h ? 1 : 0);
+      // Deitar é baixar o corpo com os pés no lugar: as pernas se dobram.
+      const lie = Math.max(
+        smooth(sleep),
+        rest("sit") * smooth(u * 7) * smooth((1 - u) * 7),
+      );
+      const idle = MathUtils.lerp(
+        Math.sin(time * 2.7),
+        1.5 * Math.sin(time * 1.2),
+        smooth(sleep),
+      );
+      const shake =
+        rest("shake") * (1 - sleep) * wave(u) * Math.sin(time * 34);
+      // Deitado, o porco se esfrega na lama.
+      const wallow =
+        index === 3 && wet && !sleep ? rest("sit") * lie * Math.sin(time * 6) : 0;
+      const peck = !rest("graze")
         ? 0
         : bird
           ? visit % 3 === 2
             ? 0
-            : wave(MathUtils.clamp((age - 0.32) / 0.5, 0, 1)) +
+            : (1 - sleep) *
+              (wave(MathUtils.clamp((age - 0.32) / 0.5, 0, 1)) +
               (visit % 3 === 1
                 ? wave(MathUtils.clamp((age - 0.88) / 0.48, 0, 1))
-                : 0)
-          : smooth(u * 4) *
+                : 0))
+          : (1 - sleep) *
+            smooth(u * 4) *
             smooth((1 - u) * 4) *
             (0.94 + 0.06 * Math.sin(time * 9));
-      const bob = 0.009 * idle + 0.024 * step - 0.045 * peck;
+      const bob = 0.009 * idle + 0.024 * step - 0.045 * peck - 0.185 * lie;
       node.position.y = bob * scale;
 
       // Sample the body at mid-stance. A planted foot stays fixed in world
@@ -183,35 +242,62 @@ export function animalMotion(node: Group, index: number) {
         shin.quaternion.setFromUnitVectors(up, foot.normalize());
       }
 
-      const look = resting ? wave(u) * Math.sin(5 * u + visit) : 0;
+      const look = resting
+        ? (1 - sleep) *
+          (habit === "sit"
+            ? 0.8 * lie * Math.sin(time * 0.7)
+            : wave(u) * Math.sin(5 * u + visit))
+        : 0;
+      // A vaca e a ovelha ruminam quando estão deitadas.
+      const chew =
+        (index === 2 || index === 4) && habit === "sit" && resting
+          ? lie * (1 - sleep) * Math.sin(time * 5)
+          : 0;
       head.position.copy(neck);
-      head.position.y -= peck * (bird ? 0.108 : 0.15);
+      head.position.y -=
+        peck * (bird ? 0.108 : 0.15) + 0.16 * smooth(sleep) + 0.012 * chew;
       head.position.z +=
         0.34 * peck +
         (bird ? 0.075 * Math.sin(beat * Math.PI * 2) * weight : 0);
-      head.rotation.x = 0.018 * idle + 0.06 * step + peck * (bird ? 1.22 : 1.1);
+      head.rotation.x =
+        0.018 * idle +
+        0.06 * step +
+        0.22 * smooth(sleep) +
+        peck * (bird ? 1.22 : 1.1);
       head.rotation.y =
-        0.45 * look * (1 - peck) + 0.28 * Math.sign(turn) * weight;
-      head.rotation.z = 0.11 * look * (1 - peck);
+        0.45 * look * (1 - peck) +
+        0.28 * Math.sign(turn) * weight +
+        (index % 2 ? -0.45 : 0.45) * smooth(sleep);
+      head.rotation.z =
+        0.11 * look * (1 - peck) + 0.2 * shake + 0.12 * wallow + 0.03 * chew;
+      if (eyes) {
+        // Pisca de vez em quando e fecha os olhos para dormir.
+        const blink = (time + index * 0.9) % 3.7 < 0.13 ? 1 : 0;
+        eyes.scale.y = 1 - 0.88 * Math.max(blink, smooth(sleep));
+      }
       tail.rotation.x = -0.21 * peck + 0.07 * idle;
       tail.rotation.y =
-        (bird ? 0.09 : 0.36) * Math.sin(time * 4) * wave(time * 0.32);
+        (bird ? 0.09 : 0.36) * Math.sin(time * 4) * wave(time * 0.32) * (1 - sleep) +
+        0.5 * shake +
+        0.4 * wallow;
       wings.forEach((wing, i) => {
         if (wing)
-          wing.rotation.z = (i ? 1 : -1) * (0.08 + 0.03 * idle + 0.07 * step);
+          wing.rotation.z = (i ? 1 : -1) * (0.08 + 0.03 * idle + 0.07 * step + 0.45 * Math.abs(shake));
       });
     };
   }
 
   let pose: ReturnType<typeof bind> | undefined;
-  // Dormindo, termina o passeio atual e fica parado até amanhecer.
-  return (dt: number, asleep = false) => {
+  // À noite termina o passeio atual, deita e dorme até amanhecer.
+  return (dt: number, asleep = false, rain = false) => {
     if (!node.visible || !node.children.length) return;
     pose ??= bind();
     time += dt;
-    if (asleep && action === "rest")
-      age = Math.max(age, Math.min(age + dt, duration * (bird ? 0.97 : 0.5)));
-    else age += dt;
+    wet = rain;
+    const down = asleep && action === "rest";
+    sleep = MathUtils.clamp(sleep + (down ? dt : -dt) / 1.6, 0, 1);
+    // Só volta a andar depois de se levantar por completo.
+    if (!sleep) age += dt;
     while (age >= duration) advance();
     pose();
   };
