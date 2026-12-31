@@ -84,3 +84,16 @@ test("Metas, XP e bônus recorrente de colheita", () => {
   assert.equal(s.money, 100);
   assert.equal(s.quests, 1);
 });
+test("Nível 5 concede sementes uma única vez e preserva o progresso", () => {
+  const s = restore();
+  s.xp = 195;
+  s.stock[0] = 1;
+  createFarm(s).feed();
+  assert.equal(level(s), 5);
+  assert.equal(s.money, 60);
+  assert.equal(s.seeds[3], 5);
+  const saved = restore(JSON.parse(JSON.stringify(s)));
+  createFarm(saved).feed();
+  assert.equal(saved.seeds[3], 5);
+  assert.equal(saved.xp, 200);
+});

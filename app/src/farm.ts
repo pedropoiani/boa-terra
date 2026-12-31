@@ -175,7 +175,15 @@ export function applyCommand(s: FarmState, cmd: Command) {
   s.revision++;
   if (level(s) > before) {
     s.money += 10;
-    return message + " · Nível " + level(s) + "! +10 moedas";
+    const bonus = level(s) % 5 === 0;
+    if (bonus) s.seeds[3] += 5;
+    return (
+      message +
+      " · Nível " +
+      level(s) +
+      "! +10 moedas" +
+      (bonus ? " e 5 sementes de morango" : "")
+    );
   }
   return message;
 }

@@ -8,6 +8,13 @@ export function interfaceFor(
   sync: () => boolean,
 ) {
   let selected = 0;
+  $("shop").onclick = () => open(1);
+  function planting(show: boolean) {
+    $("planting").hidden = !show;
+    $("plant").setAttribute("aria-expanded", String(show));
+  }
+  $("plant").onclick = () => planting($("planting").hidden);
+  $("build").addEventListener("click", () => planting(false));
   const { price, total } = game;
   const say = (t: string) => ($("hint").textContent = t);
   const tabs = ["Cuidados", "Loja", "Mercado", "Missões"];
@@ -133,10 +140,24 @@ export function interfaceFor(
       });
     } else {
       $("stock").textContent =
-        "Cada nível rende 10 moedas. Pacotes de milho no nível 2 e morango no 3.";
+        "A cada 50 XP, ganhe 10 moedas. A cada 5 níveis, ganhe também 5 sementes de morango.";
       row(
         "⭐ " + (s.xp % 50) + "/50 XP · Nível " + level(s),
         "Colher +10 XP · Alimentar +5 XP",
+      );
+      const next = level(s) + 1;
+      row(
+        "Próximo nível · " + next,
+        "Faltam " +
+          (50 - (s.xp % 50)) +
+          " XP · +10 moedas" +
+          (next === 2
+            ? " e pacote de milho na loja"
+            : next === 3
+              ? " e pacote de morango na loja"
+              : next % 5 === 0
+                ? " e 5 sementes de morango"
+                : ""),
       );
       for (const m of missions) {
         const done = s.claimed.includes(m.id),
@@ -170,10 +191,10 @@ export function interfaceFor(
       level(s) +
       " · " +
       (s.xp % 50) +
-      "/50 XP · " +
-      (ready ? "🎁 " + ready : "Missões");
+      "/50 XP" +
+      (ready ? " 🎁 " + ready : "");
     $("goal").style.setProperty("--xp", (s.xp % 50) * 2 + "%");
-    $("sell").textContent = "Mercado · " + total();
+    $("sell").title = "Mercado · " + total() + " moedas em estoque";
     $("buy").textContent =
       s.land < 16 ? "+ Terreno · " + price() : "16 terrenos";
     ($("buy") as HTMLButtonElement).disabled = s.land === 16;
@@ -197,6 +218,8 @@ export function interfaceFor(
       (el, i) =>
         ((el as HTMLElement).onclick = () => {
           selected = i;
+          planting(false);
+          $("plant").querySelector("i")!.textContent = crops[i][1];
           say("Toque na terra para plantar " + crops[i][0].toLowerCase());
           update();
         }),

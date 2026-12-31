@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 await writeFile(
   "index.html",
   (await readFile("dist/index.html", "utf8")).replaceAll(
@@ -6,3 +6,4 @@ await writeFile(
     "./dist/assets/",
   ),
 );
+await cp("app/public", ".", { recursive: true });

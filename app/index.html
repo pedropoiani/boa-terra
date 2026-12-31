@@ -2,22 +2,26 @@
 <html lang="pt-BR">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width,initial-scale=1"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><title>Boa Terra 3D</title>
   <link rel="stylesheet" href="./styles/game.css" />
+  <meta name="theme-color" content="#174c3a" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./terra192.png" />
+  <link rel="icon" href="./terra192.png" />
   <header>
-    <strong>Boa Terra<small>FAZENDA • 0.6.0</small></strong
-    ><span id="day"></span><b id="cash"></b>
+    <button id="goal" aria-label="Níveis e missões"></button>
+    <span id="day"></span><b id="cash"></b>
+    <button id="settings" aria-label="Menu">☰</button>
   </header>
   <main>
     <canvas></canvas>
-    <button id="goal"></button>
     <aside>
-      <button id="build" aria-label="Construir">🔨</button>
-      <button id="plus">+</button><button id="minus">−</button
-      ><button id="home" aria-label="Centralizar">⌂</button>
+      <button id="plus" aria-label="Aproximar">+</button>
+      <button id="minus" aria-label="Afastar">−</button>
+      <button id="home" aria-label="Centralizar">⌂</button>
     </aside>
-    <div id="hint">Arraste para girar · Pinça para zoom</div>
+    <div id="hint" role="status">Arraste para girar · Pinça para zoom</div>
   </main>
   <footer>
     <section id="builder" hidden>
@@ -31,16 +35,29 @@
         ><button id="place">Confirmar</button>
       </div>
     </section>
-    <div class="row" id="seeds"></div>
-    <div id="info"></div>
-    <div class="row actions">
-      <button id="next">☀ Próximo dia</button><button id="sell"></button>
-    </div>
-    <div class="row bottom">
-      <button id="menu">🐮 Fazenda · Loja</button><span id="saved"></span
-      ><button id="buy"></button>
+
+    <section id="planting" hidden>
+      <div class="row" id="seeds"></div>
+      <div id="info"></div>
+    </section>
+    <div class="row" id="dock">
+      <button id="plant" aria-expanded="false"><i>🌾</i>Plantar</button>
+      <button id="menu"><i>🐮</i>Cuidados</button>
+      <button id="build"><i>🔨</i>Construir</button>
+      <button id="shop"><i>🛍️</i>Loja</button>
+      <button id="sell"><i>📦</i>Mercado</button>
+      <button id="next"><i>☀️</i>Avançar</button>
     </div>
   </footer>
+  <dialog id="options" aria-label="Menu da fazenda">
+    <div class="row"><strong>Boa Terra</strong><small>v0.7.0</small></div>
+    <button id="resume">Voltar à fazenda</button>
+    <button id="fullscreen">Tela cheia</button>
+    <button id="install">Instalar no celular</button>
+    <p id="help" role="status"></p>
+    <button id="buy"></button>
+    <p id="saved"></p>
+  </dialog>
   <dialog id="panel">
     <div class="row">
       <h2 id="title">Minha fazenda</h2>
