@@ -6,7 +6,7 @@ export function copies($: Lookup, s: FarmState) {
   const help = (text: string) => ($("help").textContent = text);
   $("saveNow").onclick = () => {
     const ok = save(s);
-    $("saved").textContent = ok ? "✓ Salvo" : "Só nesta sessão";
+    $("saved").textContent = ok ? "✓ Salvo no aparelho" : "Só nesta sessão";
     help(
       ok
         ? "Progresso salvo: " + summary(s) + "."

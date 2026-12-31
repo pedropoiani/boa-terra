@@ -1,3 +1,4 @@
+import { cloud } from "./cloud";
 import { soundscape } from "./sound";
 import { copies } from "./copies";
 import { mobile } from "./mobile";
@@ -26,3 +27,5 @@ const interact = interfaceFor(state, farm, byId, () => {
 if (notice || news) byId("hint").textContent = notice || news!;
 mobile(byId);
 copies(byId, state);
+
+cloud(state);
