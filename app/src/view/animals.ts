@@ -1,3 +1,5 @@
+import { journey } from "./shelter";
+import type { Item } from "../layout";
 import { Group, MathUtils, Vector3 } from "three";
 
 const smooth = (x: number) => MathUtils.smoothstep(x, 0, 1);
@@ -88,6 +90,37 @@ export function animalMotion(node: Group, index: number) {
     turn = 0;
   const start = new Vector3(cx + route[0][0], 0, cz + route[0][1]);
   const end = start.clone();
+  let mode: "pasture" | "in" | "inside" | "out" = "pasture";
+  let pending: Vector3[] = [], back: Vector3[] = [];
+  let walking = false;
+  function nextLeg() {
+    start.copy(end);
+    yaw += turn;
+    turn = 0;
+    age = 0;
+    habit = "look";
+    if (!pending.length) {
+      mode = mode === "in" ? "inside" : "pasture";
+      action = "rest";
+      duration = 1.5;
+      return;
+    }
+    const target = pending[0];
+    if (!walking) {
+      const delta = Math.atan2(target.x-start.x,target.z-start.z)-yaw;
+      turn = Math.atan2(Math.sin(delta),Math.cos(delta));
+      action = "turn";
+      beats = Math.max(2,Math.ceil(Math.abs(turn)/.65));
+      cadence = .09;
+    } else {
+      action = "walk";
+      end.copy(pending.shift()!);
+      beats = Math.max(2,Math.ceil(start.distanceTo(end)/(scale*.48)));
+      cadence = bird ? .105 : .17;
+    }
+    walking = !walking;
+    duration = beats*cadence;
+  }
   function advance() {
     age -= duration;
     start.copy(end);
@@ -195,7 +228,7 @@ export function animalMotion(node: Group, index: number) {
             smooth((1 - u) * 4) *
             (0.94 + 0.06 * Math.sin(time * 9));
       const bob = 0.009 * idle + 0.024 * step - 0.045 * peck - 0.185 * lie;
-      node.position.y = bob * scale;
+      node.position.y += bob * scale;
 
       // Sample the body at mid-stance. A planted foot stays fixed in world
       // space through both translation and rotation, including the last step.
@@ -296,14 +329,41 @@ export function animalMotion(node: Group, index: number) {
 
   let pose: ReturnType<typeof bind> | undefined;
   // À noite termina o passeio atual, deita e dorme até amanhecer.
-  return (dt: number, asleep = false, rain = false) => {
+  return (dt: number, asleep = false, rain = false, layout?: Item[]) => {
     if (!node.visible || !node.children.length) return;
-    pose ??= bind();
+    if (!pose) {
+      pose = bind();
+      pose();
+    }
     time += dt;
     wet = rain;
-    const down = asleep && action === "rest";
+    if (layout && mode === "pasture" && asleep) {
+      const origin = node.position.clone();
+      origin.y = 0;
+      pending = journey(index,origin,layout);
+      back = [...pending.slice(0,-1).reverse(),origin,end.clone()];
+      end.copy(origin);
+      yaw = node.rotation.y;
+      turn = 0;
+      mode = "in";
+      nextLeg();
+    }
+    const down = asleep && (mode === "inside" || (!layout && action === "rest"));
     sleep = MathUtils.clamp(sleep + (down ? dt : -dt) / 1.6, 0, 1);
     // Só volta a andar depois de se levantar por completo.
+    if (mode === "inside" && !asleep && !sleep) {
+      mode = "out";
+      pending = back;
+      nextLeg();
+    }
+    if (mode !== "pasture") {
+      if (mode !== "inside") {
+        age += dt;
+        if (age >= duration) nextLeg();
+      }
+      pose();
+      return;
+    }
     if (!sleep) age += dt;
     while (age >= duration) advance();
     pose();

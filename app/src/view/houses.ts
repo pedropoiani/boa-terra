@@ -48,6 +48,13 @@ export function house(barn:boolean, glass:T.Material) {
   for(const [x,y] of outline.slice(1).reverse()) section.lineTo(-x,y);
   for(const [x,y] of outline) section.lineTo(x,y);
   section.lineTo(edge,barn?0:.39);
+  if(!barn){
+    section.lineTo(.28,.39);
+    section.lineTo(.28,1.13);
+    section.lineTo(-.28,1.13);
+    section.lineTo(-.28,.39);
+    piece(oak,0,.8,center-depth/2,1.42,.85,.05);
+  }
   const wall=new T.ExtrudeGeometry(section,{depth,bevelEnabled:false});
   piece(barn?red:honey,0,0,center-depth/2,1,1,1,0,wall);
   for(const s of [-1,1]){
@@ -87,7 +94,7 @@ export function house(barn:boolean, glass:T.Material) {
       piece(red,s*.735,2.27,1.01,.35,.67,.08);
       for(const t of [-1,1]) piece(cream,s*.735+t*.16,2.27,1.06,.045,.68,.05);
     } else {
-      for(let i=0;i<5;i++) piece(oak,0,.44+i*.16,front,1.4,.012,.018);
+      for(let i=0;i<5;i++) piece(oak,s*.5,.44+i*.16,front,.42,.012,.018);
       piece(oak,s*.29,.77,.31,.075,.8,.095,0,soft);
       for(const z of [-.55,.48]) piece(oak,s*.926,.23,z,.09,.46,.09,0,soft);
       for(const y of [.14,.33]) piece(honey,s*.926,y,-.035,.06,.07,1.06);
@@ -118,9 +125,7 @@ export function house(barn:boolean, glass:T.Material) {
   } else {
     piece(oak,0,.39,center,1.53,.1,1.04,0,soft);
     pane(0,1.47,.28,.29,.28);
-    oval(oak,0,.97,.3,.65,.62,.09);
-    oval(dark,0,.97,.34,.49,.48,.065);
-    piece(dark,0,.7,.34,.49,.57,.07);
+    piece(oak,0,1.14,.31,.65,.09,.095,0,soft);
     piece(honey,0,.216,.55,.48,.06,.59).rotation.x=.715;
     for(let i=-2;i<=2;i++) piece(oak,0,.25-i*.068,.572+i*.078,.46,.038,.042);
     piece(oak,.54,.59,.39,.54,.12,.26,0,soft);

@@ -43,12 +43,11 @@ export function loadModels(scene: Scene) {
     base,
     ready: Promise.all(loading),
     animals: [
-      place("galinha", -5.5, 2, 0.57),
-      place("galinha", 3, -5.6, 0.57),
-      place("vaca", -2.55, 5.2, 0.94),
-      place("porco", 2.65, 5.35, 0.66),
-      place("ovelha", 5.7, -1.8, 0.69),
+      place("galinha", -5.5, 2, 0.21),
+      place("galinha", 3, -5.6, 0.21),
+      place("vaca", -2.55, 5.2, 0.48),
+      place("porco", 2.65, 5.35, 0.33),
+      place("ovelha", 5.7, -1.8, 0.38),
     ],
   };
 }
-

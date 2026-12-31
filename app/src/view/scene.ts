@@ -240,11 +240,11 @@ export function createView(
     const mood = air.step(dt, t, phase, today, quality.level.rain);
     sound.weather(mood.rain, mood.bolt ?? -1);
     breeze.value = 1 + 0.35 * mood.cloud + 0.7 * mood.rain;
-    const night = light.set(phase, t, mood);
+    light.set(phase, t, mood);
     animals.forEach((a, i) => {
       a.visible = s.pens[Math.max(0, i - 1)];
       // As galinhas se recolhem primeiro.
-      motions[i](dt, night > (i < 2 ? 0.3 : 0.6), mood.rain > 0.2);
+      motions[i](dt, phase >= [0.755, 0.72, 0.77, 0.78, 0.785][i], mood.rain > 0.2, s.layout);
     });
     lake.animate(t);
     if (frames++ % quality.level.shadow === 0)

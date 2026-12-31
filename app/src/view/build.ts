@@ -66,24 +66,48 @@ function assemble(k: number) {
   const cream = 0xffeab4,
     wood = 0x98562e;
   if (k < 6) {
-    add(
-      [0xffaa34, 0xe14b38, 0xf68a75, 0x4abca5][k - 2],
-      0,
-      0.57,
-      0,
-      1.53,
-      1.12,
-      1.25,
-    );
-    add(0x663825, 0, 0.41, 0.63, 0.75, 0.82, 0.07);
-    for (const side of [-1, 1]) {
-      add(0x235877, 0.43 * side, 1.3, 0, 1.04, 0.22, 1.54, -side * 0.4);
-      add(cream, 0.44 * side, 0.43, 0.65, 0.09, 0.86, 0.08);
+    const stable = k === 3, pig = k === 4;
+    const h = stable ? 1.51 : pig ? 1.02 : 1.23;
+    const paint = stable ? 0xa74428 : pig ? 0xe87565 : 0xcd843c;
+    const roof = stable ? 0x205467 : pig ? 0xc84924 : 0x548054;
+    const trim = pig ? 0xffcb97 : cream;
+    add(paint,0,h/2,-.665,1.75,h,.09);
+    add(0x97612e,0,.018,0,1.68,.036,1.32);
+    add(wood,0,h,.01,1.8,.11,1.42);
+    const rise = stable ? .83 : .58;
+    for(let j=0;j<8;j++)
+      add(paint,0,h+rise*(j+.5)/8,0,1.78*(1-j/8),rise/8+.01,1.32);
+    for (const side of [-1,1]) {
+      const x = side*.84;
+      for(let i=0;i<6;i++) add(paint,x,(i+.5)*h/6,0,.09,h/6,1.32);
+      add(wood,x,h/2,.62,.11,h,.12);
+      add(trim,side*.535,h/2,.66,.093,h,.12);
+      add(paint,side*.69,h/2,.58,.26,h,.09);
+      for(const sign of [-1,1])
+        add(trim,side*.69,.35,.68,.045,.56,.055,sign*.45);
+      for(let row=0;row<3;row++) for(let j=0;j<6;j++){
+        const t=(row+.5)/3;
+        add(roof,side*.94*t,h+rise*(1-t)+.065,(j-2.5)*.258,
+          Math.hypot(.94,rise)/3+.025,.12,.256,-side*Math.atan2(rise,.94));
+      }
+      add(trim,side*.47,h+rise*.5+.055,.735,Math.hypot(.94,rise),.092,.09,
+        -side*Math.atan2(rise,.94));
+      group.add(light(windowGlass,[side*.894,h*.61,0],[.035,.35,.44]));
+      add(wood,side*.914,h*.61,0,.04,.4,.035);
+      add(wood,side*.914,h*.61,0,.04,.034,.49);
+      if (pig) add(trim,side*.448,h-.113,.66,.088,.32,.12,side*.78);
+      if (!pig && !stable) {
+        add(wood,side*.7,.31,.72,.35,.56,.055);
+        add(0xffb758,side*.7,.31,.76,.06,.55,.04,side*.54);
+      }
     }
-    add(cream, 0, 0.91, 0.65, 1, 0.1, 0.08);
-    for (const side of [-1, 1])
-      group.add(light(windowGlass, [side * 0.76, 0.6, 0], [0.06, 0.38, 0.46]));
-    group.add(light(lampGlass, [0, 1.07, 0.7], [0.17, 0.17, 0.17]));
+    add(trim,0,h,.705,1.75,.093,.09);
+    if(stable){
+      add(0x53291c,0,h+.31,.67,.6,.42,.05);
+      add(0xffb61e,0,h+.2,.715,.52,.21,.11);
+      for(const side of [-1,1]) add(wood,side*.39,h+.31,.7,.16,.42,.06);
+    } else group.add(light(windowGlass,[0,h+.22,.68],[.27,.24,.05]));
+    group.add(light(lampGlass,[0,h-.12,-.22],[.12,.14,.12]));
   } else if (k === 6 || k === 7) {
     for (const side of [-1, 1])
       add(
@@ -353,4 +377,3 @@ export function construction(
     },
   };
 }
-
