@@ -1,6 +1,7 @@
 import type { FarmState, Purchase } from "./types";
 import { crops, order, values, cost } from "./catalog";
-export function createFarm(s: FarmState) {
+import { claim, level, pack, sellProduct } from "./economy";
+function rules(s: FarmState) {
   const price = () => 50 + 30 * (s.land - 9);
   const total = () =>
     s.stock.reduce(
@@ -19,6 +20,8 @@ export function createFarm(s: FarmState) {
     if (!s.stock[0]) return "Colha trigo antes de vender.";
     s.stock[0]--;
     s.fed = true;
+    s.meals++;
+    s.xp += 5;
     return "A produção chega no próximo dia.";
   }
   function irrigate() {
@@ -31,7 +34,11 @@ export function createFarm(s: FarmState) {
   function purchase(id: Purchase) {
     const pen = typeof id === "number";
     const amount = pen ? cost[id] : prices[id];
-    if (!Number.isFinite(amount) || (pen ? s.pens[id] : s[id]))
+    if (
+      (pen ? !Number.isInteger(id) : id !== "orchard" && id !== "sprinkler") ||
+      !Number.isFinite(amount) ||
+      (pen ? s.pens[id] : s[id])
+    )
       return "Compra indisponível.";
     if (s.money < amount) return "Faltam " + (amount - s.money) + " moedas.";
     s.money -= amount;
@@ -40,7 +47,8 @@ export function createFarm(s: FarmState) {
     return "Compra concluída!";
   }
   function plot(i: number, selected: number) {
-    if (!order.includes(i) || !crops[selected]) return;
+    if (!Number.isInteger(selected) || !order.includes(i) || !crops[selected])
+      return;
     let message: string | undefined;
     const say = (text: string) => (message = text);
     const f = s.fields[i],
@@ -54,6 +62,7 @@ export function createFarm(s: FarmState) {
       s.fields[i] = null;
       s.stock[t]++;
       s.harvest++;
+      s.xp += 10;
       say(c[1] + " Colheita guardada no celeiro!");
       if (s.harvest % 10 === 0) {
         s.quests++;
@@ -61,8 +70,10 @@ export function createFarm(s: FarmState) {
         say("Meta cumprida! +30 moedas");
       }
     } else {
-      if (s.money < c[2]) return say("Poucas moedas? O trigo é grátis.");
-      s.money -= c[2];
+      if (!s.seeds[t] && s.money < c[2])
+        return say("Poucas moedas? O trigo é grátis.");
+      if (s.seeds[t]) s.seeds[t]--;
+      else s.money -= c[2];
       s.fields[i] = { type: t, start: s.day };
       say(c[0] + " · colha no dia " + (s.day + c[4]));
     }
@@ -87,6 +98,7 @@ export function createFarm(s: FarmState) {
   function sell() {
     let n = total();
     if (!n) return "Celeiro vazio. Colha primeiro.";
+    s.sold += [...s.stock, ...s.extra].reduce((a, b) => a + b, 0);
     s.money += n;
     s.stock.fill(0);
     s.extra.fill(0);
@@ -110,5 +122,81 @@ export function createFarm(s: FarmState) {
     irrigate,
     prices,
     purchase,
+  };
+}
+
+type Action =
+  | { type: "feed" | "irrigate" | "advance" | "expand" | "sell" }
+  | { type: "plot"; index: number; seed: number }
+  | { type: "purchase"; item: Purchase }
+  | { type: "pack"; seed: number }
+  | { type: "claim"; id: string }
+  | { type: "sale"; product: number; quantity: number };
+export interface Command {
+  farmId: string;
+  revision: number;
+  action: Action;
+}
+
+// Aplicar sobre o estado da fazenda já autorizada pelo anfitrião.
+export function applyCommand(s: FarmState, cmd: Command) {
+  if (cmd.farmId !== s.farmId || cmd.revision !== s.revision)
+    return "Partida desatualizada. Sincronize novamente.";
+  const a = cmd.action,
+    game = rules(s),
+    before = level(s);
+  function execute() {
+    switch (a.type) {
+      case "feed":
+        return game.feed();
+      case "advance":
+        return game.advance();
+      case "irrigate":
+        return game.irrigate();
+      case "expand":
+        return game.expand();
+      case "sell":
+        return game.sell();
+      case "plot":
+        return game.plot(a.index, a.seed);
+      case "purchase":
+        return game.purchase(a.item);
+      case "pack":
+        return pack(s, a.seed);
+      case "claim":
+        return claim(s, a.id);
+      case "sale":
+        return sellProduct(s, a.product, a.quantity);
+      default:
+        return "Ação inválida.";
+    }
+  }
+  const message = execute();
+  s.revision++;
+  if (level(s) > before) {
+    s.money += 10;
+    return message + " · Nível " + level(s) + "! +10 moedas";
+  }
+  return message;
+}
+export function createFarm(s: FarmState) {
+  const send = (action: Action) =>
+    applyCommand(s, { farmId: s.farmId, revision: s.revision, action });
+  const { price, total, prices } = rules(s);
+  return {
+    price,
+    total,
+    prices,
+    plot: (index: number, seed: number) => send({ type: "plot", index, seed }),
+    purchase: (item: Purchase) => send({ type: "purchase", item }),
+    pack: (seed: number) => send({ type: "pack", seed }),
+    sale: (product: number, quantity: number) =>
+      send({ type: "sale", product, quantity }),
+    claim: (id: string) => send({ type: "claim", id }),
+    feed: () => send({ type: "feed" }),
+    irrigate: () => send({ type: "irrigate" }),
+    advance: () => send({ type: "advance" }),
+    expand: () => send({ type: "expand" }),
+    sell: () => send({ type: "sell" }),
   };
 }

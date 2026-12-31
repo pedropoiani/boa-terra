@@ -1,19 +1,19 @@
 <!doctype html>
 <html lang="pt-BR">
-<script type="module" crossorigin src="./dist/assets/index-CYV-R7Fe.js"></script>
-<link rel="stylesheet" crossorigin href="./dist/assets/index-DVmlIFKQ.css">
+<script type="module" crossorigin src="./dist/assets/index-CHHAdYb4.js"></script>
+<link rel="stylesheet" crossorigin href="./dist/assets/index-CYKeLNtY.css">
 
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>Boa Terra 3D</title>
   <header>
-    <strong>Boa Terra<small>FAZENDA • 0.5.0</small></strong
+    <strong>Boa Terra<small>FAZENDA • 0.6.0</small></strong
     ><span id="day"></span><b id="cash"></b>
   </header>
   <main>
     <canvas></canvas>
-    <div id="goal"></div>
+    <button id="goal"></button>
     <aside>
       <button id="build" aria-label="Construir">🔨</button>
       <button id="plus">+</button><button id="minus">−</button
@@ -39,17 +39,18 @@
       <button id="next">☀ Próximo dia</button><button id="sell"></button>
     </div>
     <div class="row bottom">
-      <button id="menu">🐮 Fazenda</button><span id="saved"></span
+      <button id="menu">🐮 Fazenda · Loja</button><span id="saved"></span
       ><button id="buy"></button>
     </div>
   </footer>
   <dialog id="panel">
     <div class="row">
-      <h2>Minha fazenda</h2>
+      <h2 id="title">Minha fazenda</h2>
       <button id="closePanel">Fechar</button>
     </div>
+    <nav id="tabs"></nav>
+    <p id="notice" role="status"></p>
     <div id="stock"></div>
     <div id="tools"></div>
-    <p id="notice"></p>
   </dialog>
 </html>

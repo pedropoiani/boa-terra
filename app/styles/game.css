@@ -258,3 +258,99 @@ footer:has(#builder:not([hidden])) > :not(#builder) {
 #build {
   background: #ffdb80;
 }
+#goal {
+  pointer-events: auto;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+#goal::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--xp);
+  height: 4px;
+  background: #ffcf53;
+}
+#panel[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  padding: 14px;
+}
+#panel h2 {
+  font-size: 18px;
+}
+#tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 18px;
+  background: #efe8cd;
+}
+#tabs button {
+  flex: 1;
+  padding: 10px 2px;
+  font-size: 12px;
+  margin: 0;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+#tabs [aria-pressed="true"] {
+  background: #276144;
+  color: white;
+}
+#notice:not(:empty) {
+  margin: 6px 0 0;
+  padding: 7px;
+  background: #ffe193;
+  border-radius: 10px;
+}
+#notice:empty {
+  display: none;
+}
+#stock {
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 10px 0;
+}
+#tools {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#tools > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 0;
+  border-top: 1px solid #dedcc4;
+  font-size: 13px;
+}
+#tools > div > div {
+  flex: 1;
+}
+#tools small {
+  margin-top: 4px;
+  color: #526652;
+  font-size: 12px;
+}
+#tools button {
+  font-size: 12px;
+  padding: 11px 9px;
+}
+#tools button:disabled {
+  background: #ece8ce;
+  color: #596448;
+  box-shadow: none;
+}
+#saved {
+  text-align: center;
+}
+@media (max-width: 360px) {
+  #menu,
+  .bottom button {
+    padding: 8px 4px;
+    font-size: 11px;
+  }
+}

@@ -1,4 +1,11 @@
 export interface FarmState {
+  farmId: string;
+  revision: number;
+  xp: number;
+  seeds: number[];
+  sold: number;
+  meals: number;
+  claimed: string[];
   layout: import("./layout").Item[];
   money: number;
   day: number;

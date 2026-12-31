@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.5.0
+# Boa Terra 3D · 0.6.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -33,3 +33,13 @@ Antes de publicar, confirme em tela estreita que a pinça e o arraste não plant
 O martelo abre a edição. Use o seletor para adicionar uma decoração ou mover uma peça. Toque no terreno, gire em passos de 90° e confirme. O encaixe usa um quarto de unidade. A rotação da câmera continua disponível. Apenas decorações podem ser retiradas. As seis posições de produção são reservadas mesmo antes da compra para que um abrigo futuro não apareça sobre outra peça.
 
 Em app/src/layout.ts, mantenha a ordem dos tipos e ajuste as dimensões ao substituir modelos. A lista layout é salva com a partida. A edição temporária fica em view/build.ts. A animação em view/scene.ts usa os pivôs locais head, tail, wingL, wingR e leg seguido por L ou R e F ou B. Preserve esses nomes ao editar no Blender. As sombras da vegetação e das plantas acompanham o mesmo deslocamento dos vértices usado no material visível.
+
+## Economia e progressão na versão 0.6
+
+O mercado vende unidades, lotes ou o estoque inteiro. A loja vende cinco sementes pelo custo de quatro. Os pacotes de cenoura, milho e morango exigem respectivamente os níveis 1, 2 e 3. Sem sementes, o toque compra a unidade como na versão anterior. Trigo continua gratuito.
+
+As partidas antigas recebem 10 XP por colheita registrada, mantendo o nível anterior. As contagens de vendas e alimentação começam na migração. Cada colheita rende 10 XP, cada alimentação 5 XP e cada missão resgatada 15 XP. A cada 50 XP o jogador recebe 10 moedas. As recompensas de missões são únicas e o bônus automático de 30 moedas se repete a cada dez colheitas.
+
+O adaptador local createFarm envia comandos serializáveis para applyCommand em farm.ts. Cada comando inclui farmId, revision e action. O catálogo e economy.ts determinam preços e recompensas. Uma revisão aceita é consumida mesmo quando a ação não rende nada. Comandos antigos ou de outra fazenda são rejeitados. O editor de construções ainda altera o layout local e incrementa a revisão separadamente.
+
+Para o futuro servidor, autentique o jogador, confira o acesso à fazenda e valide o formato do comando. Carregue o estado confiável, aplique o comando e persista com comparação atômica da revisão. Em conflito, devolva o estado atualizado. O ID local não autentica ninguém. Ainda não há servidor, sincronização de abas ou contas online.

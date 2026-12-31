@@ -1,0 +1,81 @@
+import type { FarmState } from "./types";
+import { crops, goods, values } from "./catalog";
+export const products = [
+  ...crops.map(([name, icon, , price]) => ({ name, icon, price })),
+  ...["Ovo", "Leite", "Porco", "Lã", "Maçã"].map((name, i) => ({
+    name,
+    icon: goods[i],
+    price: values[i],
+  })),
+];
+export const level = (s: FarmState) => 1 + Math.floor(s.xp / 50);
+export const missions = [
+  {
+    id: "first",
+    title: "Colha 3 cultivos",
+    key: "harvest",
+    target: 3,
+    coins: 12,
+  },
+  {
+    id: "market",
+    title: "Venda 5 produtos",
+    key: "sold",
+    target: 5,
+    coins: 20,
+  },
+  {
+    id: "feed",
+    title: "Alimente os animais em 3 dias",
+    key: "meals",
+    target: 3,
+    coins: 25,
+  },
+  {
+    id: "land",
+    title: "Tenha 12 terrenos",
+    key: "land",
+    target: 12,
+    coins: 40,
+  },
+  {
+    id: "trade",
+    title: "Venda 40 produtos",
+    key: "sold",
+    target: 40,
+    coins: 60,
+  },
+] as const;
+export function claim(s: FarmState, id: string) {
+  const m = missions.find((v) => v.id === id);
+  if (!m || s.claimed.includes(id) || s[m.key] < m.target)
+    return "Recompensa indisponível.";
+  s.claimed.push(id);
+  s.money += m.coins;
+  s.xp += 15;
+  return "Missão concluída! +" + m.coins + " moedas e +15 XP";
+}
+export function packPrice(i: number) {
+  return crops[i][2] * 4;
+}
+export function pack(s: FarmState, i: number) {
+  if (!Number.isInteger(i) || i < 1 || i >= crops.length || level(s) < i)
+    return "Pacote indisponível.";
+  const cost = packPrice(i);
+  if (s.money < cost) return "Faltam " + (cost - s.money) + " moedas.";
+  s.money -= cost;
+  s.seeds[i] += 5;
+  return "Você guardou 5 sementes de " + crops[i][0].toLowerCase() + ".";
+}
+export function sellProduct(s: FarmState, i: number, n: number) {
+  if (!Number.isInteger(i) || !products[i] || !Number.isSafeInteger(n) || n < 1)
+    return "Venda inválida.";
+  const stock = i < crops.length ? s.stock : s.extra;
+  const j = i < crops.length ? i : i - crops.length;
+  if (stock[j] < n) return "Estoque insuficiente.";
+  const amount = products[i].price * n;
+  stock[j] -= n;
+  s.sold += n;
+  s.money += amount;
+  return "Venda concluída! +" + amount + " moedas";
+}

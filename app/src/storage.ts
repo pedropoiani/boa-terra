@@ -3,6 +3,13 @@ import type { FarmState } from "./types";
 const key = "boaTerraV1";
 export function restore(old?: Partial<FarmState>) {
   let s: FarmState = {
+    farmId: old?.farmId || crypto.getRandomValues(new Uint32Array(4)).join("-"),
+    revision: 0,
+    xp: 0,
+    seeds: [0, 0, 0, 0],
+    sold: 0,
+    meals: 0,
+    claimed: [],
     layout: initial(),
     extra: [0, 0, 0, 0, 0],
     pens: [true, false, false, false],
@@ -24,6 +31,7 @@ export function restore(old?: Partial<FarmState>) {
     Array.isArray(old.stock)
   )
     s = { ...s, ...old };
+  if (old?.xp == null) s.xp = s.harvest * 10;
   s.extra ??= [0, 0, 0, 0, 0];
   s.pens ??= [true, false, false, false];
   s.fed ??= false;

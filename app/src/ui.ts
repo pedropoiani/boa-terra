@@ -1,5 +1,6 @@
 import type { FarmState, Lookup, Purchase } from "./types";
 import { species, goods, cost, crops } from "./catalog";
+import { level, missions, products, packPrice } from "./economy";
 export function interfaceFor(
   s: FarmState,
   game: ReturnType<typeof import("./farm").createFarm>,
@@ -9,62 +10,170 @@ export function interfaceFor(
   let selected = 0;
   const { price, total } = game;
   const say = (t: string) => ($("hint").textContent = t);
-  function menu() {
-    $("stock").textContent =
-      "Produção • " + goods.map((v, i) => v + " " + s.extra[i]).join("  ");
-    let tools = $("tools");
-    tools.replaceChildren();
-    function action(name: string, fn: () => string, disabled = false) {
-      let el = document.createElement("button");
-      el.textContent = name;
-      el.style.width = "100%";
-      el.disabled = disabled;
-      if (disabled) el.style.opacity = "0.55";
-      (el as HTMLElement).onclick = () => {
-        let msg = fn();
-        update();
-        menu();
-        $("notice").textContent = msg;
-      };
-      tools.append(el);
-    }
-
-    action(
-      s.fed ? "Alimentados até amanhã" : "🌾 Alimentar todos • 1 trigo",
-      game.feed,
-      s.fed,
-    );
-    action(
-      "💧 Regar tudo • +1 dia de crescimento",
-      game.irrigate,
-      s.water === s.day || !s.fields.some(Boolean) || s.sprinkler,
-    );
-    function offer(name: string, p: number, id: Purchase) {
-      action(name + " • " + p + " moedas", () => game.purchase(id));
-    }
-    species.forEach((v, i) => {
-      if (!s.pens[i]) offer(goods[i] + " " + v, cost[i], i);
-    });
-    if (!s.orchard) offer("🍎 Macieira", game.prices.orchard, "orchard");
-    if (!s.sprinkler)
-      offer("💦 Irrigação automática", game.prices.sprinkler, "sprinkler");
-  }
-  $("menu").onclick = () => {
+  const tabs = ["Cuidados", "Loja", "Mercado", "Missões"];
+  let tab = 0;
+  function open(i: number) {
+    tab = i;
+    $("notice").textContent = "";
     menu();
-    $("notice").textContent =
-      "Cada criação alimentada rende um produto por dia. A macieira produz sozinha. Venda tudo pelo botão principal.";
-    ($("panel") as HTMLDialogElement).showModal();
-  };
+    const panel = $("panel") as HTMLDialogElement;
+    if (!panel.open) panel.showModal();
+    $("tools").scrollTop = 0;
+  }
+  tabs.forEach((name, i) => {
+    const btn = document.createElement("button");
+    btn.textContent = name;
+    btn.onclick = () => open(i);
+    $("tabs").append(btn);
+  });
+  function menu() {
+    $("title").textContent = "🪙 " + s.money + " · Nível " + level(s);
+    [...$("tabs").children].forEach((el, i) =>
+      el.setAttribute("aria-pressed", String(i === tab)),
+    );
+    const tools = $("tools");
+    tools.replaceChildren();
+    function row(label: string, detail: string) {
+      const el = document.createElement("div"),
+        text = document.createElement("div"),
+        sub = document.createElement("small");
+      text.textContent = label;
+      sub.textContent = detail;
+      text.append(sub);
+      el.append(text);
+      tools.append(el);
+      return (name: string, fn: () => string | undefined, disabled = false) => {
+        const btn = document.createElement("button");
+        btn.textContent = name;
+        btn.disabled = disabled;
+        btn.onclick = () => {
+          const scroll = tools.scrollTop;
+          const msg = fn();
+          update();
+          menu();
+          $("notice").textContent = msg ?? "";
+          tools.scrollTop = scroll;
+        };
+        el.append(btn);
+      };
+    }
+    if (tab === 0) {
+      $("stock").textContent =
+        "Cada criação alimentada rende um produto no dia seguinte.";
+      row(
+        "🐔 Animais",
+        s.fed ? "Já comeram hoje" : "1 trigo para todos · +5 XP",
+      )("Alimentar", game.feed, s.fed);
+      row(
+        "💧 Lavoura",
+        s.sprinkler ? "Rega automática" : "Adiante o crescimento em 1 dia",
+      )(
+        "Regar",
+        game.irrigate,
+        s.water === s.day || !s.fields.some(Boolean) || s.sprinkler,
+      );
+      row("🌾 Trigo disponível", s.stock[0] + " no celeiro")("Mercado", () => {
+        open(2);
+        return "";
+      });
+    } else if (tab === 1) {
+      $("stock").textContent =
+        "Leve 5 sementes pelo preço de 4. O plantio usa o estoque primeiro.";
+      crops.forEach(([name, icon], i) => {
+        if (!i) return;
+        const locked = level(s) < i;
+        row(icon + " " + name + " ×5", s.seeds[i] + " sementes guardadas")(
+          locked ? "Nível " + i : "🪙 " + packPrice(i),
+          () => game.pack(i),
+          locked,
+        );
+      });
+      function offer(name: string, detail: string, p: number, id: Purchase) {
+        const owned = typeof id === "number" ? s.pens[id] : s[id];
+        row(name, detail)(
+          owned ? "Adquirido" : "🪙 " + p,
+          () => game.purchase(id),
+          owned,
+        );
+      }
+      species.forEach((v, i) =>
+        offer(
+          goods[i] + " " + v,
+          products[crops.length + i].name + " · 1 por dia",
+          cost[i],
+          i,
+        ),
+      );
+      offer("🍎 Macieira", "1 maçã por dia", game.prices.orchard, "orchard");
+      offer(
+        "💦 Irrigação",
+        "Rega diária automática",
+        game.prices.sprinkler,
+        "sprinkler",
+      );
+    } else if (tab === 2) {
+      $("stock").textContent =
+        "Venda por produto ou esvazie o celeiro. Reserve trigo para os animais.";
+      row("Celeiro", "Total em estoque · 🪙 " + total())(
+        "Vender tudo",
+        game.sell,
+        !total(),
+      );
+      const stock = [...s.stock, ...s.extra];
+      products.forEach(({ name, icon, price }, i) => {
+        const n = stock[i];
+        const add = row(
+          icon + " " + name + " ×" + n,
+          price + " moedas por unidade",
+        );
+        if (n) {
+          add("Vender 1", () => game.sale(i, 1));
+          if (n > 1) add("Lote · " + n * price, () => game.sale(i, n));
+        }
+      });
+    } else {
+      $("stock").textContent =
+        "Cada nível rende 10 moedas. Pacotes de milho no nível 2 e morango no 3.";
+      row(
+        "⭐ " + (s.xp % 50) + "/50 XP · Nível " + level(s),
+        "Colher +10 XP · Alimentar +5 XP",
+      );
+      for (const m of missions) {
+        const done = s.claimed.includes(m.id),
+          n = Math.min(m.target, s[m.key]);
+        row(
+          m.title,
+          n + "/" + m.target + " · +" + m.coins + " moedas · +15 XP",
+        )(
+          done ? "Recebido" : "Resgatar",
+          () => game.claim(m.id),
+          done || n < m.target,
+        );
+      }
+      row(
+        "Meta recorrente · " + (s.harvest % 10) + "/10",
+        "A cada 10 colheitas você ganha 30 moedas automaticamente.",
+      );
+    }
+  }
+  $("menu").onclick = () => open(0);
+  $("goal").onclick = () => open(3);
+  $("sell").onclick = () => open(2);
   function update() {
     $("cash").textContent = "🪙 " + s.money;
     $("day").textContent = "Dia " + s.day;
+    const ready = missions.filter(
+      (m) => !s.claimed.includes(m.id) && s[m.key] >= m.target,
+    ).length;
     $("goal").textContent =
       "Nível " +
-      (1 + Math.floor(s.harvest / 5)) +
+      level(s) +
       " · " +
-      (s.harvest % 10) +
-      "/10 colhidos · bônus 30";
-    $("sell").textContent = "Vender · " + total();
+      (s.xp % 50) +
+      "/50 XP · " +
+      (ready ? "🎁 " + ready : "Missões");
+    $("goal").style.setProperty("--xp", (s.xp % 50) * 2 + "%");
+    $("sell").textContent = "Mercado · " + total();
     $("buy").textContent =
       s.land < 16 ? "+ Terreno · " + price() : "16 terrenos";
     ($("buy") as HTMLButtonElement).disabled = s.land === 16;
@@ -78,7 +187,7 @@ export function interfaceFor(
           "</i>" +
           name +
           "<small>" +
-          (cost || "Grátis") +
+          (s.seeds[i] ? "×" + Number(s.seeds[i]) : cost || "Grátis") +
           " · " +
           days +
           "d</small></button>",
@@ -108,7 +217,7 @@ export function interfaceFor(
     update();
   }
   $("next").onclick = () => run(game.advance);
-  $("sell").onclick = () => run(game.sell);
+
   $("buy").onclick = () => run(game.expand);
   update();
   return (i: number) => run(() => game.plot(i, selected));

@@ -170,6 +170,7 @@ export function construction(
   };
   $("cancel").onclick = close;
   function commit() {
+    s.revision++;
     close();
     $("saved").textContent = save(s)
       ? "✓ Salvo neste navegador"
