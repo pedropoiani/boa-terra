@@ -1,3 +1,4 @@
+import { cropModel, cropWind } from "./crops";
 import { animalMotion } from "./animals";
 import { construction } from "./build";
 import { climate } from "./climate";
@@ -82,6 +83,10 @@ export function createView(
         );
     };
 
+  const cropMaterials = cropWind(clock, breeze);
+  const models = new Map<string,T.BufferGeometry>();
+  const vegetation = new Set<T.BufferGeometry>();
+  const size = (p:number) => .28 + .72*p;
   const rounded = new T.BoxGeometry(1, 1, 1, 6, 6, 6);
   for (let i = 0; i < rounded.attributes.position.count; i++) {
     const p = new T.Vector3().fromBufferAttribute(
@@ -111,10 +116,11 @@ export function createView(
     h: number,
     d: number,
     rz = 0,
+    yaw = 0,
   ) {
     dummy.position.set(x, y, z);
     dummy.scale.set(w, h, d);
-    dummy.rotation.z = rz;
+    dummy.rotation.set(0,yaw,rz);
     dummy.updateMatrix();
     if (!batches.has(g)) batches.set(g, []);
     batches.get(g)!.push([dummy.matrix.clone(), new T.Color(c)]);
@@ -124,11 +130,12 @@ export function createView(
     for (const [g, list] of batches) {
       const mesh = new T.InstancedMesh(
         g,
-        g === ball ? leaves : material,
+        vegetation.has(g) ? cropMaterials.surface : g === ball ? leaves : material,
         list.length,
       );
       mesh.castShadow = g !== disc;
       mesh.receiveShadow = true;
+      if (vegetation.has(g)) mesh.customDepthMaterial = cropMaterials.shadow;
       if (g === ball) mesh.customDepthMaterial = depth;
       list.forEach(([m, c], i) => {
         mesh.setMatrixAt(i, m);
@@ -181,7 +188,7 @@ export function createView(
         z = Math.floor(i / 4) * 2 - 3,
         p = Math.min(1, (s.day - f.start) / crops[f.type][4]);
       for (const a of stems[0])
-        for (const b of stems[1]) test(i, x + a, z + b, 0.27, 0.21 + p * 0.58);
+        for (const b of stems[1]) test(i, x + a, z + b, 0.34, size(p) * [1.15,.69,1.19,.46][f.type]);
       // A moeda sobre a planta pronta também vale.
       if (p === 1) test(i, x, z, 1.6, 0.12);
     });
@@ -291,37 +298,19 @@ export function createView(
       if (!f) continue;
       let t = f.type,
         p = Math.min(1, (s.day - f.start) / crops[t][4]),
-        h = 0.21 + p * 0.58;
-      for (let a of stems[0])
-        for (let b of stems[1]) {
-          let X = x + a,
-            Z = z + b;
-          B(0x488836, X, 0.27 + h / 2, Z, 0.065, h, 0.065);
-          for (let k of [-1, 1])
-            O(
-              0x65ad37,
-              X + k * 0.1,
-              0.27 + h * 0.65,
-              Z,
-              0.17,
-              h * 0.85,
-              0.22,
-              -k * 0.68,
-            );
-          if (p === 1) {
-            if (t === 1)
-              piece(cone, 0xff7723, X, 0.54, Z, 0.39, 0.6, 0.4, Math.PI);
-            else
-              O(
-                [0xffc532, 0, 0xffdf44, 0xee2542][t],
-                X,
-                0.27 + h,
-                Z,
-                t === 3 ? 0.46 : 0.32,
-                t === 3 ? 0.43 : 0.65,
-                0.36,
-              );
-          }
+        key = t + "/" + p;
+      let model = models.get(key);
+      if (!model) {
+        model = cropModel(t,p);
+        models.set(key,model);
+        vegetation.add(model);
+      }
+      for (const a of stems[0])
+        for (const b of stems[1]) {
+          const X = x+a, Z = z+b, seed = Math.sin(X*37+Z*53);
+          const scale = size(p) * (.96+.055*seed);
+          piece(model, seed>0 ? 0xffffff : 0xf0f7e2, X,.34,Z,
+                scale,scale,scale,0,seed*2.9);
         }
       if (p === 1) {
         D(0xffcd37, x, 1.61, z, 0.41, 0.11, 0.41);
@@ -368,3 +357,4 @@ export function createView(
   }).observe(canvas);
   return farm;
 }
+
