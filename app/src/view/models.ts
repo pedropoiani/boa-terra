@@ -37,7 +37,8 @@ export function loadModels(scene: Scene) {
     loading.push(placed);
     return node;
   }
-  const base = [place("celeiro", -1.5, -6.8), place("silo", 1.5, -7)];
+  const base = [new Group(), place("silo", 1.5, -7)];
+  scene.add(base[0]);
   return {
     base,
     ready: Promise.all(loading),
@@ -50,3 +51,4 @@ export function loadModels(scene: Scene) {
     ],
   };
 }
+
