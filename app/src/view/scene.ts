@@ -1,3 +1,4 @@
+import { animalMotion } from "./animals";
 import { construction } from "./build";
 import type { FarmState, Lookup } from "../types";
 import * as T from "three";
@@ -141,9 +142,11 @@ export function createView(
     m.position.set(5.6 + j * 0.33, 0.11, 3.27 + j * 0.41);
     waves.push(m);
   }
+  const motions = animals.map(animalMotion);
   let last = 0;
   renderer.setAnimationLoop((ms) => {
-    if (ms - last < 65 || document.hidden) return;
+    if (ms - last < 32 || document.hidden) return;
+    const dt = Math.min(.08, (ms - last) / 1000);
     last = ms;
     let t = ms * 0.001;
     clock.value = t;
@@ -154,38 +157,7 @@ export function createView(
     sky.intensity = 1.05 + 0.75 * light;
     animals.forEach((a, i) => {
       a.visible = s.pens[Math.max(0, i - 1)];
-      if (!a.visible) return;
-      const phase = t * 1.15 + i * 2;
-      const step = t * 5 + i;
-      const stride = i < 2 ? 0.46 : 0.17;
-      a.position.x = [-5.6, 3.5, -2.4, 2.4, 5.8][i] + stride * Math.sin(phase);
-      a.rotation.y = 0.38 + Math.cos(phase) * 0.93;
-      a.position.y = 0.019 * Math.abs(Math.sin(step));
-      if (!a.children.length) return;
-      const head = a.getObjectByName("head");
-      if (head) {
-        head.rotation.x =
-          0.08 * Math.sin(step) +
-          0.59 * Math.pow(Math.max(0, Math.sin(phase)), 6);
-        head.rotation.y = 0.22 * Math.cos(phase);
-      }
-      const tail = a.getObjectByName("tail");
-      if (tail) tail.rotation.y = Math.sin(step * 1.3) * 0.72;
-      for (const side of ["L", "R"]) {
-        const sign = side === "R" ? 1 : -1;
-        const wing = a.getObjectByName("wing" + side);
-        if (wing) wing.rotation.z = sign * (0.24 + 0.21 * Math.sin(step * 1.7));
-        for (const end of ["F", "B"]) {
-          const leg = a.getObjectByName("leg" + side + end);
-          if (leg)
-            leg.rotation.x =
-              sign *
-              (end === "F" ? 1 : -1) *
-              Math.sin(step) *
-              0.45 *
-              Math.abs(Math.cos(phase));
-        }
-      }
+      motions[i](dt);
     });
     waves.forEach((m, i) => (m.scale.x = 0.8 + 0.5 * Math.sin(t * 2 + i)));
     draw();
