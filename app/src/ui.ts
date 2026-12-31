@@ -14,6 +14,7 @@ import {
   rush,
   snacks,
   species,
+  upgrades,
 } from "./catalog";
 import {
   daytime,
@@ -26,7 +27,7 @@ import {
   span,
 } from "./economy";
 import { rains, skies, weather } from "./weather";
-import { grown, left, sow, vacant } from "./farm";
+import { production, grown, left, sow, vacant } from "./farm";
 import { sowing } from "./sowing";
 import { hud } from "./hud";
 const tabs = [
@@ -247,6 +248,7 @@ export function interfaceFor(
     });
   }
   const heads = tabButtons($("tabs"));
+  $("hunger").onclick = () => open(0);
   $("menu").onclick = () => open(0);
   $("shop").onclick = () => open(2);
   $("sell").onclick = () => open(3);
@@ -364,18 +366,31 @@ export function interfaceFor(
       title: "Hoje: " + name.toLowerCase(),
       detail: effect + " Amanhã: " + soonIcon + " " + soon.toLowerCase() + ".",
     });
-    card({
-      icon: "🐔",
-      title: "Animais",
-      detail: s.fed
-        ? "Já comeram. A produção chega amanhã."
-        : "1 trigo para todos · ⚡" + effort.feed + " · +5 XP",
-      done: s.fed,
-    })(
-      s.fed ? "✓ Feito" : "Alimentar",
-      game.feed,
-      s.fed || !s.stock[0] || s.energy < effort.feed,
-    );
+    if (s.pens[1]) {
+      card({
+        icon: "🐄",
+        title: s.fed ? "Vaca alimentada" : "Vaca com fome",
+        detail: (s.fed
+          ? "Ao amanhecer: " + production(s, 1) + " 🥛"
+          : "Escolha uma refeição para todos. Milho rende +1 🥛.") +
+          " · Estoque: " + s.extra[1] + " 🥛",
+      });
+    }
+    if (s.fed) {
+      card({ icon: "✅", title: "Animais alimentados", done: true,
+        detail: "Amanhã: " + s.pens.map((owned, i) =>
+          owned ? production(s, i) + " " + goods[i] : "").filter(Boolean).join(" · ") });
+    } else {
+      for (const food of s.pens[1] ? [0, 2] : [0]) {
+        const [name, icon] = crops[food];
+        card({
+          icon, title: name + " ×" + s.stock[food],
+          detail: !s.stock[food] ? "Plante e colha " + name.toLowerCase() + " primeiro."
+            : "1 para todos · ⚡1 · +5 XP" +
+              (s.pens[1] ? " · " + (s.penLevels[1] + Number(food === 2)) + " 🥛" : ""),
+        })("Alimentar", () => game.feed(food), !s.stock[food] || s.energy < effort.feed);
+      }
+    }
     const wet = s.water === s.day || s.sprinkler;
     card({
       icon: "💧",
@@ -507,13 +522,13 @@ export function interfaceFor(
     sale(
       {
         icon: "🟫",
-        title: s.land < 16 ? "Novo terreno" : "Todos os terrenos",
-        detail: s.land + " de 16 liberados",
-        bar: s.land / 16,
+        title: s.land < order.length ? "Novo terreno" : "Todos os terrenos",
+        detail: s.land + " de " + order.length + " liberados",
+        bar: s.land / order.length,
       },
       price(),
       game.expand,
-      s.land >= 16,
+      s.land >= order.length,
     );
     heading("Sementes · leve 5, pague 4");
     crops.forEach(([name, icon], i) => {
@@ -545,15 +560,24 @@ export function interfaceFor(
         typeof id === "number" ? s.pens[id] : s[id],
       );
     heading("Animais");
-    species.forEach((v, i) =>
+    species.forEach((v, i) => {
+      if (s.pens[i]) {
+        const current = s.penLevels[i], price = upgrades[current - 1];
+        sale({
+          icon: goods[i], title: v + " · Nível " + current,
+          detail: current + " por dia alimentado" +
+            (price ? " · Melhorar para " + (current + 1) : " · Máximo"),
+        }, price, () => game.upgrade(i), !price);
+        return;
+      }
       offer(
         goods[i],
         v,
         products[crops.length + i].name + " · 1 por dia alimentado",
         cost[i],
         i,
-      ),
-    );
+      );
+    });
     heading("Melhorias");
     offer(
       "🍎",
@@ -704,7 +728,7 @@ export function interfaceFor(
           s.stock[0] >= lakes[s.lake - 1].food &&
           s.energy >= effort.feed;
     const alerts = [
-      (!s.fed && s.stock[0] > 0 && s.energy >= effort.feed) ||
+      (!s.fed && (s.stock[0] > 0 || (s.pens[1] && s.stock[2] > 0)) && s.energy >= effort.feed) ||
         (s.apples > 0 && s.energy >= effort.pick),
       fishing,
       false,
@@ -744,12 +768,13 @@ export function interfaceFor(
   let ripeBefore = 0;
   function update() {
     status();
+    $("hunger").innerText = "Fome!\n🌾 " + s.stock[0] + " · 🌽 " + s.stock[2];
     ripeBefore = ripe();
     $("sell").title = "Mercado · " + total() + " moedas em estoque";
     $("buy").textContent =
-      s.land < 16 ? "+ Terreno · 🪙 " + price() : "16 terrenos";
+      s.land < order.length ? "+ Terreno · 🪙 " + price() : order.length + " terrenos";
     ($("buy") as HTMLButtonElement).disabled =
-      s.land === 16 || s.money < price();
+      s.land === order.length || s.money < price();
     // Os botões só entram animados ao abrir a bandeja, não a cada plantio.
     $("seeds").classList.remove("enter");
     $("seeds").replaceChildren(

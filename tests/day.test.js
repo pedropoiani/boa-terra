@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { restore } from "../app/src/storage.ts";
 import { timed } from "./clock.js";
 import { createFarm, tick } from "../app/src/farm.ts";
-import { dayLength, nightfall, restTime } from "../app/src/catalog.ts";
+import { crops, dayLength, nightfall, restTime } from "../app/src/catalog.ts";
 import { daytime, maxEnergy, minutes, period, restIn } from "../app/src/economy.ts";
 import {
   available,
@@ -117,7 +117,7 @@ test("Peixes crescem só alimentados e rendem conforme o lago", () => {
   g.fish();
   g.fish();
   assert.equal(s.extra[5], 2);
-  g.sale(9, 2);
+  g.sale(crops.length + 5, 2);
   assert.equal(s.money, 86);
   s.money = 149;
   g.enlarge();

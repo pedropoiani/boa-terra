@@ -1,4 +1,4 @@
-import { crops, lakes, order } from "./catalog";
+import { crops, lakes, order, upgrades } from "./catalog";
 import { initial, kinds, settle } from "./layout";
 import { maxEnergy } from "./economy";
 import type { FarmState } from "./types";
@@ -16,6 +16,8 @@ export function restore(old?: Partial<FarmState>, now = Date.now()) {
     extra: [0, 0, 0, 0, 0, 0],
     pens: [true, false, false, false],
     fed: false,
+    cornFed: false,
+    penLevels: [1, 1, 1, 1],
     water: -1,
     sprinkler: false,
     orchard: false,
@@ -32,16 +34,22 @@ export function restore(old?: Partial<FarmState>, now = Date.now()) {
     rest: now,
     harvest: 0,
     land: 9,
-    fields: Array(16).fill(null),
+    fields: Array(order.length).fill(null),
     stock: [0, 0, 0, 0],
     quests: 0,
   };
   if (
     Array.isArray(old?.fields) &&
-    old.fields.length === 16 &&
+    [16, order.length].includes(old.fields.length) &&
     Array.isArray(old.stock)
   )
     s = { ...s, ...old };
+  s.fields = order.map((_, i) => s.fields[i] ?? null);
+  s.stock = crops.map((_, i) => s.stock[i] ?? 0);
+  s.seeds = crops.map((_, i) => s.seeds[i] ?? 0);
+  s.penLevels = s.pens.map((_, i) => s.penLevels?.[i] ?? 1);
+  s.cornFed = !!(s.fed && s.pens[1] && s.cornFed);
+  if (s.plotOrder) s.plotOrder = [...s.plotOrder, ...order.slice(s.plotOrder.length)];
   if (old?.xp == null) s.xp = s.harvest * 10;
   // Até a 0.11 o plantio guardava o dia. Mantém o quanto cada planta já cresceu.
   if (old?.dawn == null) {
@@ -97,32 +105,34 @@ export function valid(v: unknown): v is Partial<FarmState> {
           Number(f.type) < crops.length &&
           Number.isSafeInteger(f.start)),
     ) &&
-    (v.fields as unknown[]).length === 16 &&
+    [16, order.length].includes((v.fields as unknown[]).length) &&
     list(v.stock, count) &&
-    (v.stock as unknown[]).length === crops.length &&
+    [4, crops.length].includes((v.stock as unknown[]).length) &&
     ["money", "clovers", "day", "harvest", "quests", "xp", "sold", "meals"].every((k) =>
       optional(k, count),
     ) &&
     ["dawn", "rest", "energy", "apples", "fishGrowth", "fished", "revision"].every((k) =>
       optional(k, count),
     ) &&
-    ["fed", "sprinkler", "orchard", "fishFed"].every((k) =>
+    ["fed", "cornFed", "sprinkler", "orchard", "fishFed"].every((k) =>
       optional(k, flag),
     ) &&
     optional("farmId", (x) => typeof x === "string") &&
     optional("water", Number.isSafeInteger) &&
     optional("plotOrder", (x) =>
-      Array.isArray(x) && x.length === order.length &&
-      new Set(x).size === order.length && x.every(i => order.includes(i)) &&
+      Array.isArray(x) && x.length === (v.fields as unknown[]).length &&
+      new Set(x).size === x.length && x.every(i => order.includes(i) && i < x.length) &&
       order.slice(0, 9).every((id, i) => x[i] === id)
     ) &&
-    optional("land", (x) => count(x) && Number(x) >= 9 && Number(x) <= 16) &&
+    optional("land", (x) => count(x) && Number(x) >= 9 && Number(x) <= (v.fields as unknown[]).length) &&
     optional("lake", (x) => count(x) && !!lakes[Number(x) - 1]) &&
     optional("extra", (x) => list(x, count)) &&
     optional(
       "seeds",
-      (x) => list(x, count) && (x as unknown[]).length === crops.length,
+      (x) => list(x, count) && [4, crops.length].includes((x as unknown[]).length),
     ) &&
+    optional("penLevels", x => Array.isArray(x) && x.length === 4 &&
+      x.every(n => count(n) && n >= 1 && n <= upgrades.length + 1)) &&
     optional("pens", (x) => list(x, flag) && (x as unknown[]).length === 4) &&
     optional("claimed", (x) => list(x, (id) => typeof id === "string")) &&
     optional(

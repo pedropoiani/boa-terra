@@ -13,6 +13,8 @@ import {
   rush,
   snacks,
   values,
+  upgrades,
+  species,
   waterBoost,
 } from "./catalog";
 import { rains } from "./weather";
@@ -39,20 +41,23 @@ export const sow = (s: FarmState, type: number, now = Date.now()): Field => ({
 });
 // Terreno comprado e sem planta.
 export const vacant = (s: FarmState, i: number) =>
-  !s.fields[i] && (s.plotOrder ?? order).indexOf(i) < s.land;
+  order.includes(i) && !s.fields[i] && (s.plotOrder ?? order).indexOf(i) < s.land;
 function water(s: FarmState, now: number) {
   s.fields.forEach((f) => {
     if (f && left(f, now)) f.start -= Math.round(growTime(f) * waterBoost);
   });
   s.water = s.day;
 }
+export function production(s: FarmState, i: number) {
+  return s.penLevels[i] + Number(i === 1 && s.cornFed);
+}
 function dawn(s: FarmState, now: number) {
   s.day++;
   if (s.fed)
     s.pens.forEach((v, i) => {
-      if (v) s.extra[i]++;
+      if (v) s.extra[i] += production(s, i);
     });
-  s.fed = false;
+  s.fed = s.cornFed = false;
   if (s.orchard) s.apples = Math.min(appleLimit, s.apples + 1);
   if (s.fishFed) s.fishGrowth++;
   s.fishFed = false;
@@ -102,12 +107,23 @@ function rules(s: FarmState, now = Date.now()) {
           ? " ou coma algo em Cuidados."
           : ".")
       : undefined;
-  function feed() {
+  function upgrade(i: number) {
+    if (!Number.isInteger(i) || !s.pens[i]) return "Compre o abrigo primeiro.";
+    const amount = upgrades[s.penLevels[i] - 1];
+    if (!amount) return "Nível máximo.";
+    if (s.money < amount) return "Moedas insuficientes.";
+    s.money -= amount;
+    s.penLevels[i]++;
+    return species[i] + " no nível " + s.penLevels[i] + "!";
+  }
+  function feed(food = 0) {
     if (s.fed) return "Já alimentados.";
-    if (!s.stock[0]) return "Falta trigo no celeiro para alimentar.";
+    if (food !== 0 && (food !== 2 || !s.pens[1])) return "Alimento indisponível.";
+    if (!s.stock[food]) return "Falta " + crops[food][0].toLowerCase() + " no celeiro.";
     if (tired(effort.feed)) return tired(effort.feed);
     s.energy -= effort.feed;
-    s.stock[0]--;
+    s.stock[food]--;
+    s.cornFed = food === 2;
     s.fed = true;
     s.meals++;
     s.xp += 5;
@@ -295,7 +311,7 @@ function rules(s: FarmState, now = Date.now()) {
     return "Venda concluída! +" + n + " moedas";
   }
   function expand(index?: number) {
-    if (s.land >= 16) return;
+    if (s.land >= order.length) return;
     if (s.money < price()) return "Faltam " + (price() - s.money) + " moedas";
     const sequence = [...(s.plotOrder ?? order)];
     const pos = index === undefined ? s.land : sequence.indexOf(index);
@@ -314,6 +330,7 @@ function rules(s: FarmState, now = Date.now()) {
     price,
     total,
     feed,
+    upgrade,
     irrigate,
     feedFish,
     fish,
@@ -327,7 +344,9 @@ function rules(s: FarmState, now = Date.now()) {
 }
 
 type Action =
-  | { type: "feed" | "irrigate" | "sleep" | "sell" }
+  | { type: "feed"; food?: number }
+  | { type: "upgrade"; index: number }
+  | { type: "irrigate" | "sleep" | "sell" }
   | { type: "expand"; index?: number }
   | { type: "feedFish" | "fish" | "enlarge" | "pick" }
   | { type: "plot"; index: number; seed: number }
@@ -355,7 +374,9 @@ export function applyCommand(s: FarmState, cmd: Command, now = Date.now()) {
   function execute() {
     switch (a.type) {
       case "feed":
-        return game.feed();
+        return game.feed(a.food);
+      case "upgrade":
+        return game.upgrade(a.index);
       case "sleep":
         return game.sleep();
       case "irrigate":
@@ -431,7 +452,8 @@ export function createFarm(s: FarmState, clock = Date.now) {
     sale: (product: number, quantity: number) =>
       send({ type: "sale", product, quantity }),
     claim: (id: string) => send({ type: "claim", id }),
-    feed: () => send({ type: "feed" }),
+    feed: (food = 0) => send({ type: "feed", food }),
+    upgrade: (index: number) => send({ type: "upgrade", index }),
     irrigate: () => send({ type: "irrigate" }),
     sleep: () => send({ type: "sleep" }),
     tick: () => tick(s, clock()),

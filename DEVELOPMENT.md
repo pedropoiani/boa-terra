@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.15.0
+# Boa Terra 3D · 0.16.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 

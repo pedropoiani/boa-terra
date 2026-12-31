@@ -60,8 +60,8 @@ test("Expansão respeita custo e limite", () => {
   game.expand();
   assert.equal(s.land, 10);
   s.money = 5000;
-  for (let i = 0; i < 10; i++) game.expand();
-  assert.equal(s.land, 16);
+  for (let i = 0; i < 20; i++) game.expand();
+  assert.equal(s.land, 25);
 });
 import { initial, available } from "../app/src/layout.ts";
 test("Posições iniciais válidas e compatíveis com a partida anterior", () => {
@@ -102,7 +102,7 @@ test("Compra no + preserva o canteiro escolhido e a expansão pela loja", () => 
   assert.equal(s.fields[3], null);
   game.expand();
   assert.equal(s.land, 11);
-  assert.equal(new Set(s.plotOrder).size, 16);
+  assert.equal(new Set(s.plotOrder).size, 25);
 });
 
 test("Só terreno comprado e vazio recebe a semente arrastada", () => {

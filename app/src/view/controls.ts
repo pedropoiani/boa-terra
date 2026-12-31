@@ -1,3 +1,4 @@
+import { plot } from "../plots";
 import type { Lookup, Target } from "../types";
 import * as T from "three";
 export const gestures =
@@ -48,11 +49,6 @@ export function controls(
     if (target !== undefined) return onTap(target);
     const i = plot(v);
     if (i !== undefined) onTap(i);
-  }
-  // Terreno em um ponto do chão.
-  function plot({ x, z }: T.Vector3) {
-    if (Math.max(Math.abs(x), Math.abs(z)) >= 4) return;
-    return Math.floor((x + 4) / 2) + 4 * Math.floor((z + 4) / 2);
   }
   function scale(k: number) {
     zoom = T.MathUtils.clamp(zoom * k, build.active() ? 0.9 : 0.55, 2.4);

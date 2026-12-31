@@ -71,6 +71,38 @@ export function cropModel(type: number, age: number) {
       for(let i=-1;i<=1;i++) blade(i*.6,.46,.19,.29,.068,green);
       for(let i=-2;i<=2;i++) blade(i*1.3,1.03,.092,.16,.018,0xe5b649);
     }
+  } else if(type === 4 || type === 5) {
+    const tomato = type === 4;
+    oval(0,.4,0,.034,.42,green);
+    for(let j=0;j<8;j++)
+      blade(j*2.4,.14+j*.085,.34-j*.014,.07,tomato?.085:.13,j%2?green:lime,0,0,tomato);
+    if(age>=.5) for(let j=0;j<(tomato?5:3);j++) {
+      const a=j*2.4, x=.22*cos(a), z=.22*sin(a), y=.46+j*.07;
+      blade(a,y-.05,.22,.05,.025,green);
+      if(age===.5) {
+        for(let k=0;k<5;k++) blade(k*1.257,y,.09,.04,.037,tomato?0xffdb38:0xbb83ed,x,z);
+      } else {
+        const color=age<1?0xb4cd49:tomato?0xef3822:0x702788;
+        oval(x,y-(tomato?.10:.18),z,.127,tomato?.11:.21,color,tomato?0:-.32);
+        for(let k=0;k<5;k++) blade(k*1.257,y,.098,-.04,.036,green,x,z);
+      }
+    }
+  } else if(type === 6 || type === 7) {
+    const broccoli=type===6;
+    for(let j=0;j<8;j++) blade(j*2.4,0,.37,broccoli?.31:.1,.145,j%2?0x347f40:green);
+    if(broccoli) {
+      oval(0,.19,0,.094,.22,0x8cc353);
+      if(age>=.5) for(let j=0;j<10;j++) {
+        const a=j*2.4, d=.068*Math.sqrt(j);
+        oval(d*cos(a),.49-.013*j,d*sin(a),.125,.12,j%2?0x247640:0x419337);
+      }
+    } else if(age>=.5) {
+      for(let j=0;j<9;j++) {
+        const a=j*2*PI/9;
+        oval(.15*cos(a),.20,.15*sin(a),.16,.21,age<1?lime:j%2?0xff7816:0xff951e);
+      }
+      oval(0,.418,0,.056,.082,0x58712b,0,.023);
+    }
   } else {
     for(let i=0;i<9;i++) blade(i*2.4,.015,.32-i*.018,.12+i*.034,.105,
       [0x287640,0x409737,0x78b535][i%3],0,0,true);

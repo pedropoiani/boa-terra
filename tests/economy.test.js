@@ -1,3 +1,4 @@
+import { crops } from "../app/src/catalog.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyCommand, createFarm } from "../app/src/farm.ts";
@@ -26,9 +27,9 @@ test("Vendas parciais, saldo, estoque reservado e venda total", () => {
     g = createFarm(s);
   s.stock[0] = 3;
   s.extra[1] = 2;
-  for (const n of [-1, 0, 1.5, 3, NaN]) g.sale(5, n);
+  for (const n of [-1, 0, 1.5, 3, NaN]) g.sale(crops.length + 1, n);
   assert.equal(s.money, 50);
-  g.sale(5, 1);
+  g.sale(crops.length + 1, 1);
   g.sale(0, 2);
   assert.equal(s.money, 76);
   assert.equal(s.sold, 3);
@@ -44,7 +45,7 @@ test("Desconto por nível e consumo de sementes sem cobrança dupla", () => {
     g = createFarm(s);
   g.pack(2);
   g.pack(1);
-  assert.deepEqual(s.seeds, [0, 5, 0, 0]);
+  assert.deepEqual(s.seeds, [0, 5, 0, 0, 0, 0, 0, 0]);
   assert.equal(s.money, 34);
   g.plot(0, 1);
   g.plot(0, 1);
@@ -54,7 +55,7 @@ test("Desconto por nível e consumo de sementes sem cobrança dupla", () => {
   g.pack(2);
   g.pack(1);
   assert.equal(s.money, 2);
-  assert.deepEqual(s.seeds, [0, 4, 5, 0]);
+  assert.deepEqual(s.seeds, [0, 4, 5, 0, 0, 0, 0, 0]);
 });
 test("Comando repetido ou de outra fazenda não altera estado", () => {
   const s = restore();

@@ -1,3 +1,4 @@
+import { center } from "../plots";
 import { cropModel, cropWind } from "./crops";
 import { animalMotion } from "./animals";
 import { construction } from "./build";
@@ -17,8 +18,8 @@ import { loadModels } from "./models";
 import { controls } from "./controls";
 // Posição dos pés de planta em cada terreno, em x e em z.
 const stems = [
-  [-0.55, 0, 0.55],
-  [-0.48, 0.37],
+  [-0.41, 0, 0.41],
+  [-0.35, 0.35],
 ];
 export function createView(
   canvas: HTMLCanvasElement,
@@ -90,7 +91,7 @@ export function createView(
   // Um modelo por quarto do crescimento.
   const stage = (f: NonNullable<FarmState["fields"][number]>) =>
     Math.floor(grown(f) * 4) / 4;
-  const size = (p:number) => .28 + .72*p;
+  const size = (p:number) => .24 + .56*p;
   const rounded = new T.BoxGeometry(1, 1, 1, 6, 6, 6);
   for (let i = 0; i < rounded.attributes.position.count; i++) {
     const p = new T.Vector3().fromBufferAttribute(
@@ -188,11 +189,10 @@ export function createView(
     };
     s.fields.forEach((f, i) => {
       if (!f) return;
-      const x = (i % 4) * 2 - 3,
-        z = Math.floor(i / 4) * 2 - 3,
+      const { x, z } = center(i),
         p = stage(f);
       for (const a of stems[0])
-        for (const b of stems[1]) test(i, x + a, z + b, 0.34, size(p) * [1.15,.69,1.19,.46][f.type]);
+        for (const b of stems[1]) test(i, x + a, z + b, 0.34, size(p) * [1.15,.69,1.19,.46,.91,.85,.62,.51][f.type]);
       // A moeda sobre a planta pronta também vale.
       if (p === 1) test(i, x, z, 1.6, 0.12);
     });
@@ -282,24 +282,23 @@ export function createView(
         );
     }
     if (s.sprinkler) {
-      D(0x456b83, 0, 0.54, 0, 0.11, 1, 0.11);
-      O(0x6ee4ff, 0, 1, 0, 0.43, 0.25, 0.43);
+      D(0x456b83, 0.8, 0.54, 0.8, 0.11, 1, 0.11);
+      O(0x6ee4ff, 0.8, 1, 0.8, 0.43, 0.25, 0.43);
     }
-    for (let i = 0; i < 16; i++) {
-      let x = (i % 4) * 2 - 3,
-        z = Math.floor(i / 4) * 2 - 3,
+    for (let i = 0; i < order.length; i++) {
+      let { x, z } = center(i),
         f = s.fields[i];
       if ((s.plotOrder ?? order).indexOf(i) >= s.land) {
-        B(0x82b953, x, 0.035, z, 1.92, 0.07, 1.92);
+        B(0x82b953, x, 0.035, z, 1.53, 0.07, 1.53);
         for (let k of [0, 1])
           B(0xd6ed95, x, 0.08, z, k ? 0.54 : 0.13, 0.03, k ? 0.13 : 0.54);
         continue;
       }
       // Terra regada, pela chuva ou à mão, fica mais escura.
       const wet = s.water === s.day || s.sprinkler;
-      B(wet ? 0x693520 : 0x83462a, x, 0.13, z, 1.94, 0.27, 1.92);
+      B(wet ? 0x693520 : 0x83462a, x, 0.13, z, 1.54, 0.27, 1.53);
       for (let j = -1; j <= 1; j++)
-        B(wet ? 0x935233 : 0xbe7344, x + j * 0.58, 0.22, z, 0.56, 0.26, 1.82);
+        B(wet ? 0x935233 : 0xbe7344, x + j * 0.47, 0.22, z, 0.45, 0.26, 1.46);
       if (!f) continue;
       let t = f.type,
         p = stage(f),
@@ -326,6 +325,7 @@ export function createView(
     renderer.shadowMap.needsUpdate = true;
     request();
   }
+  const bubble = $("hunger"), anchor = new T.Vector3();
   function draw() {
     let { angle, tilt, zoom } = readCamera();
     if (build.active()) {
@@ -354,6 +354,20 @@ export function createView(
     camera.lookAt(0, 0.4, 0);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
+    const cow = animals[2];
+    bubble.hidden = !cow.visible || !cow.children.length || s.fed ||
+      phase >= .77 || build.active() || !$("planting").hidden;
+    if (!bubble.hidden) {
+      anchor.copy(cow.position);
+      anchor.y += 1.3;
+      anchor.project(camera);
+      const x = (1 + anchor.x) * canvas.clientWidth / 2;
+      const y = (1 - anchor.y) * canvas.clientHeight / 2;
+      bubble.hidden = Math.abs(anchor.x) > 1 || Math.abs(anchor.y) > 1;
+      const edge = bubble.offsetWidth / 2 + 4;
+      const left = T.MathUtils.clamp(x, edge, w - edge);
+      bubble.style.transform = `translate(${left}px,${y}px) translate(-50%, -100%)`;
+    }
   }
   new ResizeObserver(() => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);

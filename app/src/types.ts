@@ -24,6 +24,8 @@ export interface FarmState {
   extra: number[];
   pens: boolean[];
   fed: boolean;
+  cornFed: boolean;
+  penLevels: number[];
   water: number;
   sprinkler: boolean;
   orchard: boolean;

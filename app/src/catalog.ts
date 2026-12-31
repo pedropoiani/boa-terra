@@ -5,8 +5,13 @@ export const crops: [string, string, number, number, number][] = [
   ["Cenoura", "🥕", 4, 15, 60],
   ["Milho", "🌽", 8, 28, 120],
   ["Morango", "🍓", 15, 48, 240],
+  ["Tomate", "🍅", 24, 75, 360],
+  ["Berinjela", "🍆", 36, 110, 480],
+  ["Brócolis", "🥦", 52, 165, 720],
+  ["Abóbora", "🎃", 75, 240, 960],
 ];
-export const order = [0, 1, 4, 5, 2, 6, 8, 9, 10, 3, 7, 11, 12, 13, 14, 15];
+export const order = [0, 1, 4, 5, 2, 6, 8, 9, 10, 3, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
+export const upgrades = [150, 350];
 export const species = ["Galinheiro", "Estábulo", "Chiqueiro", "Aprisco"],
   goods = ["🥚", "🥛", "🐷", "🧶", "🍎", "🐟"],
   values = [6, 16, 21, 26, 10, 18],
