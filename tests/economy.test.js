@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyCommand, createFarm } from "../app/src/farm.ts";
+import { timed } from "./clock.js";
 import { restore } from "../app/src/storage.ts";
 import { level } from "../app/src/economy.ts";
 test("Migra nível da 0.5 e mantém XP, identidade e prêmios ao recarregar", () => {
@@ -72,12 +73,12 @@ test("Comando repetido ou de outra fazenda não altera estado", () => {
 });
 test("Metas, XP e bônus recorrente de colheita", () => {
   const s = restore(),
-    g = createFarm(s);
+    g = timed(s);
   g.claim("first");
   assert.equal(s.money, 50);
   for (let i = 0; i < 10; i++) {
     g.plot(0, 0);
-    g.advance();
+    g.wait(30000);
     g.plot(0, 0);
   }
   assert.equal(s.xp, 100);

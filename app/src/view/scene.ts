@@ -10,6 +10,7 @@ import type { FarmState, Lookup, Target } from "../types";
 import * as T from "three";
 import { crops, order } from "../catalog";
 import { daytime } from "../economy";
+import { grown } from "../farm";
 import { lakeShape, zones } from "../layout";
 import { landscape } from "./landscape";
 import { loadModels } from "./models";
@@ -86,6 +87,9 @@ export function createView(
   const cropMaterials = cropWind(clock, breeze);
   const models = new Map<string,T.BufferGeometry>();
   const vegetation = new Set<T.BufferGeometry>();
+  // Um modelo por quarto do crescimento.
+  const stage = (f: NonNullable<FarmState["fields"][number]>) =>
+    Math.floor(grown(f) * 4) / 4;
   const size = (p:number) => .28 + .72*p;
   const rounded = new T.BoxGeometry(1, 1, 1, 6, 6, 6);
   for (let i = 0; i < rounded.attributes.position.count; i++) {
@@ -186,7 +190,7 @@ export function createView(
       if (!f) return;
       const x = (i % 4) * 2 - 3,
         z = Math.floor(i / 4) * 2 - 3,
-        p = Math.min(1, (s.day - f.start) / crops[f.type][4]);
+        p = stage(f);
       for (const a of stems[0])
         for (const b of stems[1]) test(i, x + a, z + b, 0.34, size(p) * [1.15,.69,1.19,.46][f.type]);
       // A moeda sobre a planta pronta também vale.
@@ -291,13 +295,13 @@ export function createView(
         continue;
       }
       // Terra regada, pela chuva ou à mão, fica mais escura.
-      const wet = s.water === s.day;
+      const wet = s.water === s.day || s.sprinkler;
       B(wet ? 0x693520 : 0x83462a, x, 0.13, z, 1.94, 0.27, 1.92);
       for (let j = -1; j <= 1; j++)
         B(wet ? 0x935233 : 0xbe7344, x + j * 0.58, 0.22, z, 0.56, 0.26, 1.82);
       if (!f) continue;
       let t = f.type,
-        p = Math.min(1, (s.day - f.start) / crops[t][4]),
+        p = stage(f),
         key = t + "/" + p;
       let model = models.get(key);
       if (!model) {

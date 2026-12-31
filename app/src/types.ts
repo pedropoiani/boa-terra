@@ -11,10 +11,14 @@ export interface FarmState {
   // Trevos, a moeda rara que acelera processos.
   clovers: number;
   day: number;
+  // Horário real (ms) do último amanhecer e do último ponto de energia recuperado.
+  dawn: number;
+  rest: number;
   harvest: number;
   land: number;
   plotOrder?: number[];
   quests: number;
+  // start é o horário real (ms) do plantio, adiantado pela rega.
   fields: ({ type: number; start: number } | null)[];
   stock: number[];
   extra: number[];

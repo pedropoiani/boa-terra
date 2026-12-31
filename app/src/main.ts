@@ -6,6 +6,9 @@ import { createFarm } from "./farm";
 import { createView } from "./view/scene";
 import { interfaceFor } from "./ui";
 const { state, notice } = load();
+const farm = createFarm(state);
+// O que aconteceu com o jogo fechado entra antes do primeiro desenho.
+const news = farm.tick();
 const byId = (id: string) => document.getElementById(id)!;
 const sound = soundscape(state, byId);
 const render = createView(
@@ -15,11 +18,11 @@ const render = createView(
   (target) => interact(target),
   sound,
 );
-const interact = interfaceFor(state, createFarm(state), byId, () => {
+const interact = interfaceFor(state, farm, byId, () => {
   render();
   sound.sync();
   return save(state);
 });
-if (notice) byId("hint").textContent = notice;
+if (notice || news) byId("hint").textContent = notice || news!;
 mobile(byId);
 copies(byId, state);

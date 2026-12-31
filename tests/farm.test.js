@@ -1,29 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { restore } from "../app/src/storage.ts";
-import { createFarm } from "../app/src/farm.ts";
+import { timed } from "./clock.js";
 test("Trigo grátis permite recuperar saldo", () => {
   const s = restore(),
-    game = createFarm(s);
+    game = timed(s);
   s.money = 0;
   game.plot(0, 1);
   assert.equal(s.fields[0], null);
   game.plot(0, 0);
-  game.advance();
+  game.nextDay();
   game.plot(0, 0);
   game.sell();
   game.sell();
   assert.equal(s.money, 5);
 });
-test("Rega só adianta uma vez por dia", () => {
+test("Rega adianta 25% uma vez por dia e vale para o que for plantado depois", () => {
   const s = restore(),
-    game = createFarm(s);
+    game = timed(s);
   game.plot(0, 1);
   game.irrigate();
   game.irrigate();
+  assert.equal(game.now() - s.fields[0].start, 15000);
+  assert.equal(s.energy, 17);
+  game.plot(1, 1);
+  assert.equal(game.now() - s.fields[1].start, 15000);
+  game.wait(44999);
   game.plot(0, 1);
   assert.equal(s.stock[1], 0);
-  game.advance();
+  game.wait(1);
   game.plot(0, 1);
   assert.equal(s.stock[1], 1);
 });
@@ -34,13 +39,13 @@ test("Dados anteriores mantêm estoque e terrenos", () => {
     fields: Array(16).fill(null),
     money: 100,
   });
-  const game = createFarm(s);
+  const game = timed(s);
   game.purchase(1);
   game.purchase(1);
   game.feed();
   game.feed();
-  game.advance();
-  game.advance();
+  game.nextDay();
+  game.nextDay();
   assert.deepEqual(s.extra, [1, 1, 0, 0, 0, 0]);
   assert.equal(s.money, 25);
   assert.equal(s.land, 12);
@@ -49,7 +54,7 @@ test("Dados anteriores mantêm estoque e terrenos", () => {
 });
 test("Expansão respeita custo e limite", () => {
   const s = restore(),
-    game = createFarm(s);
+    game = timed(s);
   game.expand();
   game.expand();
   assert.equal(s.land, 10);
@@ -81,7 +86,7 @@ test("Construções respeitam lavoura, lago e outras peças", () => {
 });
 
 test("Compra no + preserva o canteiro escolhido e a expansão pela loja", () => {
-  const s = restore(), game = createFarm(s);
+  const s = restore(), game = timed(s);
   s.money = 49;
   game.expand(15);
   assert.equal(s.land, 9);

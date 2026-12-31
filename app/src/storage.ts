@@ -3,7 +3,7 @@ import { initial, kinds, settle } from "./layout";
 import { maxEnergy } from "./economy";
 import type { FarmState } from "./types";
 const key = "boaTerraV1";
-export function restore(old?: Partial<FarmState>) {
+export function restore(old?: Partial<FarmState>, now = Date.now()) {
   let s: FarmState = {
     farmId: old?.farmId || crypto.getRandomValues(new Uint32Array(4)).join("-"),
     revision: 0,
@@ -28,6 +28,8 @@ export function restore(old?: Partial<FarmState>) {
     money: 50,
     clovers: 0,
     day: 1,
+    dawn: now,
+    rest: now,
     harvest: 0,
     land: 9,
     fields: Array(16).fill(null),
@@ -41,6 +43,24 @@ export function restore(old?: Partial<FarmState>) {
   )
     s = { ...s, ...old };
   if (old?.xp == null) s.xp = s.harvest * 10;
+  // Até a 0.11 o plantio guardava o dia. Mantém o quanto cada planta já cresceu.
+  if (old?.dawn == null) {
+    s.dawn = now;
+    s.fields = s.fields.map(
+      (f) =>
+        f && {
+          ...f,
+          start:
+            now -
+            Math.round(
+              Math.min(1, Math.max(0, (s.day - f.start) / (f.type + 1))) *
+                crops[f.type][4] *
+                1000,
+            ),
+        },
+    );
+  }
+  s.rest ??= now;
   // Partidas antigas recebem os trevos das missões já resgatadas.
   if (old?.clovers == null) s.clovers = s.claimed?.length ?? 0;
   // Copia antes de completar para não alterar o objeto recebido.
@@ -83,7 +103,7 @@ export function valid(v: unknown): v is Partial<FarmState> {
     ["money", "clovers", "day", "harvest", "quests", "xp", "sold", "meals"].every((k) =>
       optional(k, count),
     ) &&
-    ["energy", "apples", "fishGrowth", "fished", "revision"].every((k) =>
+    ["dawn", "rest", "energy", "apples", "fishGrowth", "fished", "revision"].every((k) =>
       optional(k, count),
     ) &&
     ["fed", "sprinkler", "orchard", "fishFed"].every((k) =>

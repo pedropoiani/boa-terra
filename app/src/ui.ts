@@ -3,23 +3,28 @@ import {
   appleLimit,
   cost,
   crops,
+  dayLength,
   order,
   effort,
   fishDays,
   goods,
   lakes,
+  nightfall,
+  restTime,
   rush,
   species,
 } from "./catalog";
 import {
+  daytime,
   level,
   maxEnergy,
   missions,
   packPrice,
   products,
+  span,
 } from "./economy";
 import { rains, skies, weather } from "./weather";
-import { harvestDay, sow } from "./farm";
+import { grown, left, sow } from "./farm";
 import { hud } from "./hud";
 const tabs = [
   ["🐔", "Cuidados", "Alimente os animais e cuide da lavoura."],
@@ -49,10 +54,17 @@ export function interfaceFor(
   let selected = 0,
     tab = 0,
     sleeping = false,
-    warned = false;
+    warned = false,
+    // Atualiza a janela do terreno enquanto ela está aberta.
+    refresh: (() => void) | undefined;
+  const tiredText = "Sem energia. Volta 1 ⚡ a cada " + span(restTime) + ".";
   const { price, total } = game;
   const paint = hud(s, $);
   const panel = $("panel") as HTMLDialogElement;
+  // Não reescreve texto igual, para o leitor de tela não repetir a cada segundo.
+  const put = (id: string, text: string) => {
+    if ($(id).textContent !== text) $(id).textContent = text;
+  };
   const say = (t: string) => ($("hint").textContent = t);
   const plotMenu = $("plotMenu") as HTMLDialogElement;
   const confirmPlot = $("confirmPlot") as HTMLButtonElement;
@@ -66,9 +78,11 @@ export function interfaceFor(
     planting(false);
     const locked = (s.plotOrder ?? order).indexOf(index) >= s.land;
     rushPlot.hidden = true;
+    refresh = undefined;
     const choices = $("varieties");
     choices.replaceChildren();
-    $("plotBalance").textContent = "Terreno " + (index + 1) + " · 🪙 " + s.money + " · ⚡ " + s.energy;
+    const balance = () => ($("plotBalance").textContent = "Terreno " + (index + 1) + " · 🪙 " + s.money + " · ⚡ " + s.energy);
+    balance();
     if (!plotMenu.open) plotMenu.showModal();
     if (locked) {
       $("plotTitle").textContent = "Comprar mais um terreno?";
@@ -92,23 +106,27 @@ export function interfaceFor(
       const short = !s.seeds[i] && s.money < cost;
       confirmPlot.disabled = short || s.energy < effort.plot;
       confirmPlot.textContent = "Plantar " + icon + " " + name;
-      $("plotDetail").textContent = s.energy < effort.plot
-        ? "Durma para recuperar energia."
+      put("plotDetail", s.energy < effort.plot
+        ? tiredText
         : short ? "Faltam " + (cost - s.money) + " moedas. O trigo é grátis."
-        : "Colheita no dia " + harvestDay(s, sow(s, i)) + " · Venda por 🪙 " + sale + " · Custo ⚡ " + effort.plot;
+        : "Colheita em " + span(left(sow(s, i))) + " · Venda por 🪙 " + sale + " · Custo ⚡ " + effort.plot);
       Array.from(choices.children).forEach((el, j) =>
         el.setAttribute("aria-pressed", String(i === j)));
     }
-    crops.forEach(([name, icon, cost, , days], i) => {
+    crops.forEach(([name, icon, cost, , time], i) => {
       const button = document.createElement("button");
       const info = document.createElement("small");
       info.textContent = (s.seeds[i] ? "Estoque ×" + s.seeds[i] : cost ? "🪙 " + cost : "Grátis")
-        + " · " + days + (days === 1 ? " dia" : " dias");
+        + " · " + span(time * 1000);
       button.append(icon + " " + name, info);
       button.onclick = () => preview(i);
       choices.append(button);
     });
     preview(seed);
+    refresh = () => {
+      balance();
+      preview(seed);
+    };
     confirmPlot.onclick = () => {
       selected = seed;
       $("plant").querySelector("i")!.textContent = crops[seed][1];
@@ -120,11 +138,11 @@ export function interfaceFor(
   function showCrop(index: number) {
     const field = s.fields[index];
     if (!field) return;
+    refresh = () => showCrop(index);
     planting(false);
-    const [name, icon, , sale, days] = crops[field.type];
-    const grown = Math.min(days, s.day - field.start),
-      ready = grown === days,
-      wait = harvestDay(s, field) - s.day,
+    const [name, icon, , sale] = crops[field.type];
+    const growth = grown(field),
+      ready = growth === 1,
       wet = s.water === s.day || s.sprinkler,
       need = ready ? effort.plot : effort.water;
     $("plotTitle").textContent = icon + " " + name;
@@ -134,17 +152,15 @@ export function interfaceFor(
       track = document.createElement("div");
     box.className = "crop";
     track.className = "bar";
-    track.style.setProperty("--p", (grown / days) * 100 + "%");
+    track.style.setProperty("--p", growth * 100 + "%");
     box.append(track);
     for (const [label, value] of [
-      ["Crescimento", grown + " de " + days + (days === 1 ? " dia" : " dias")],
+      ["Crescimento", Math.floor(growth * 100) + "%"],
       [
         "Colheita",
         ready
           ? "✅ Pronta!"
-          : (wait === 1 ? "Amanhã" : "Em " + wait + " dias") +
-            ", no dia " +
-            (s.day + wait),
+          : "Em " + span(left(field)),
       ],
       [
         "Rega",
@@ -153,7 +169,7 @@ export function interfaceFor(
           : s.water === s.day && rains(s)
             ? "🌧️ A chuva já regou hoje"
             : s.sprinkler
-              ? "💦 Automática ao amanhecer"
+              ? "💦 Irrigação automática"
               : wet
                 ? "💧 Lavoura regada hoje"
                 : "Ainda não regada hoje",
@@ -171,11 +187,11 @@ export function interfaceFor(
     $("varieties").replaceChildren(box);
     const act = ready || !wet,
       tired = act && s.energy < need;
-    $("plotDetail").textContent = tired
-      ? "Durma para recuperar energia."
+    put("plotDetail", tired
+      ? tiredText
       : !ready && !wet
-        ? "Regar adianta toda a lavoura em 1 dia."
-        : "";
+        ? "Regar adianta 25% do crescimento da lavoura."
+        : "");
     confirmPlot.disabled = tired;
     confirmPlot.textContent = ready
       ? "Colher · ⚡ " + need
@@ -317,8 +333,8 @@ export function interfaceFor(
       detail: rains(s) && s.water === s.day
         ? "A chuva já regou tudo hoje"
         : s.sprinkler
-        ? "Rega automática ao amanhecer"
-        : "Adianta o crescimento em 1 dia · ⚡" + effort.water,
+        ? "Irrigação ligada: tudo nasce 25% adiantado"
+        : "Adianta 25% do crescimento · ⚡" + effort.water,
       done: wet,
     })(
       wet ? "✓ Feito" : "Regar",
@@ -348,7 +364,7 @@ export function interfaceFor(
       title: ready ? "Cardume pronto!" : "Cardume crescendo",
       detail: ready
         ? "Rende " + now.fish + " peixes · ⚡" + effort.fish + " · +10 XP"
-        : s.fishGrowth + " de " + fishDays + " dias alimentados",
+        : s.fishGrowth + " de " + fishDays + " dias alimentados · 1 dia dura " + span(dayLength),
       bar: s.fishGrowth / fishDays,
     })("Pescar", game.fish, !ready || s.energy < effort.fish);
     if (!ready)
@@ -479,13 +495,13 @@ export function interfaceFor(
     offer(
       "💦",
       "Irrigação",
-      "Rega toda manhã sem gastar energia",
+      "Tudo que você plantar nasce 25% adiantado",
       game.prices.sprinkler,
       "sprinkler",
     );
     heading("Trevos · você tem " + s.clovers);
     const growing = s.fields.filter(
-      (f) => f && s.day - f.start < crops[f.type][4],
+      (f) => f && left(f),
     ).length;
     card({
       icon: "🌱",
@@ -504,7 +520,7 @@ export function interfaceFor(
       title: "Café reforçado",
       detail: rested
         ? "Sua energia já está cheia"
-        : "Energia cheia sem terminar o dia",
+        : "Energia cheia na hora, sem esperar",
     })(
       "🍀 " + rush.energy,
       () => game.hurry("energy"),
@@ -605,9 +621,10 @@ export function interfaceFor(
     [care, water, shop, market, goals][tab]();
   }
 
-  function update() {
+  // Nível, relógio, energia e avisos. Roda a cada segundo, sem recriar botões.
+  function status() {
     const ready = paint();
-    $("next").classList.toggle("ready", !s.energy);
+    $("next").classList.toggle("ready", daytime(s) >= nightfall);
     // Bolinha nos menus em que há algo pronto para fazer agora.
     const fishing =
       s.fishGrowth >= fishDays
@@ -626,13 +643,44 @@ export function interfaceFor(
     heads.forEach((el, i) => el.classList.toggle("alert", alerts[i]));
     // O lago é uma aba de Cuidados, então o aviso dele aparece no mesmo botão.
     $("menu").classList.toggle("alert", alerts[0] || alerts[1]);
+  }
+  // Redesenha a fazenda e salva.
+  function store() {
+    look = scenery();
+    const ok = sync();
+    $("saved").textContent = ok ? "✓ Salvo" : "Só nesta sessão";
+    if (!ok && !warned) {
+      warned = true;
+      say("Não foi possível salvar. Guarde uma cópia no menu ☰.");
+    }
+  }
+  // O que muda sozinho com o tempo: o desenho das plantas e os botões do painel.
+  const scenery = () =>
+    s.day + ":" + s.fields.map((f) => (f ? Math.floor(grown(f) * 4) : "-"));
+  const options = () =>
+    [scenery(), Math.min(2, s.energy), s.energy >= maxEnergy(s)].join();
+  let look = "",
+    offered = "";
+  function refreshPanel() {
+    offered = options();
+    if (!panel.open) return;
+    const scroll = $("tools").scrollTop;
+    $("tools").classList.remove("enter");
+    menu();
+    $("tools").scrollTop = scroll;
+  }
+  const ripe = () => s.fields.filter((f) => f && !left(f)).length;
+  let ripeBefore = 0;
+  function update() {
+    status();
+    ripeBefore = ripe();
     $("sell").title = "Mercado · " + total() + " moedas em estoque";
     $("buy").textContent =
       s.land < 16 ? "+ Terreno · 🪙 " + price() : "16 terrenos";
     ($("buy") as HTMLButtonElement).disabled =
       s.land === 16 || s.money < price();
     $("seeds").replaceChildren(
-      ...crops.map(([name, icon, cost, , days], i) => {
+      ...crops.map(([name, icon, cost, , time], i) => {
         const btn = document.createElement("button"),
           img = document.createElement("i"),
           sub = document.createElement("small");
@@ -640,8 +688,7 @@ export function interfaceFor(
         sub.textContent =
           (s.seeds[i] ? "×" + s.seeds[i] : cost ? "🪙 " + cost : "Grátis") +
           " · " +
-          days +
-          "d";
+          span(time * 1000);
         btn.append(img, name, sub);
         btn.setAttribute("aria-pressed", String(i === selected));
         btn.onclick = () => {
@@ -661,16 +708,8 @@ export function interfaceFor(
       " · " +
       s.stock[selected] +
       " no celeiro";
-    const ok = sync();
-    $("saved").textContent = ok ? "✓ Salvo" : "Só nesta sessão";
-    if (!ok && !warned) {
-      warned = true;
-      say("Não foi possível salvar. Guarde uma cópia no menu ☰.");
-    }
-    if (panel.open) {
-      $("tools").classList.remove("enter");
-      menu();
-    }
+    store();
+    refreshPanel();
   }
   function run(fn: () => string | undefined) {
     const message = fn();
@@ -678,7 +717,13 @@ export function interfaceFor(
     update();
   }
   $("clock").onclick = () =>
-    say("O relógio anda conforme você trabalha. Durma para começar outro dia.");
+    say(
+      "1 dia dura " +
+        span(dayLength) +
+        ". Amanhece em " +
+        span((1 - daytime(s)) * dayLength) +
+        ".",
+    );
   $("goal").onclick = () => open(4);
   $("luck").onclick = () => {
     open(2);
@@ -686,22 +731,44 @@ export function interfaceFor(
     $("tools").scrollTop = $("tools").scrollHeight;
   };
   $("buy").onclick = () => run(game.expand);
-  // Salva o novo dia logo que a tela escurece, antes de amanhecer.
-  $("next").onclick = () => {
-    if (sleeping) return;
+  // Escurece a tela, vira o dia e salva antes de amanhecer.
+  function newDay(turn: () => string | undefined) {
     sleeping = true;
     const veil = $("night");
     veil.firstElementChild!.textContent = "🌙 Boa noite...";
     veil.classList.add("on");
     setTimeout(() => {
-      run(game.advance);
+      run(turn);
       veil.firstElementChild!.textContent = "🌅 Dia " + s.day + " · " + skies[weather(s)].slice(0, 2).reverse().join(" ");
     }, 500);
     setTimeout(() => {
       veil.classList.remove("on");
       sleeping = false;
     }, 1300);
+  }
+  $("next").onclick = () => {
+    if (sleeping) return;
+    if (daytime(s) < nightfall) run(game.sleep);
+    else newDay(game.sleep);
   };
+  function beat() {
+    if (sleeping || document.hidden) return;
+    if (daytime(s) >= 1) {
+      // Com uma janela ou a construção aberta, o dia vira sem interromper.
+      if (panel.open || plotMenu.open || !$("builder").hidden) run(game.tick);
+      else return newDay(game.tick);
+    } else game.tick();
+    status();
+    if (scenery() !== look) store();
+    if (options() !== offered) refreshPanel();
+    if (plotMenu.open) refresh?.();
+    const n = ripe();
+    if (n > ripeBefore && $("builder").hidden)
+      say(n + (n > 1 ? " prontos" : " pronto") + "! Toque na planta para colher.");
+    ripeBefore = n;
+  }
+  setInterval(beat, 1000);
+  document.addEventListener("visibilitychange", beat);
   update();
   return (target: Target) => {
     if (sleeping) return;
@@ -713,7 +780,7 @@ export function interfaceFor(
       if (!field) choosePlot(target);
       // Pronta, a planta é colhida no toque. Crescendo ou sem energia, abre a ficha.
       else if (
-        s.day - field.start >= crops[field.type][4] &&
+        !left(field) &&
         s.energy >= effort.plot
       )
         run(() => game.plot(target, selected));

@@ -1,5 +1,5 @@
 import type { FarmState } from "./types";
-import { crops, goods, values } from "./catalog";
+import { crops, dayLength, goods, nightfall, values } from "./catalog";
 export const products = [
   ...crops.map(([name, icon, , price]) => ({ name, icon, price })),
   ...["Ovo", "Leite", "Porco", "Lã", "Maçã", "Peixe"].map((name, i) => ({
@@ -10,30 +10,39 @@ export const products = [
 ];
 export const level = (s: FarmState) => 1 + Math.floor(s.xp / 50);
 export const maxEnergy = (s: FarmState) => Math.min(40, 18 + 2 * level(s));
-// 0 é o amanhecer e 1 é a noite. O dia passa conforme a energia é gasta.
-export const daytime = (s: FarmState) =>
-  Math.min(1, Math.max(0, 1 - s.energy / maxEnergy(s)));
-export function period(s: FarmState) {
-  const t = daytime(s);
+// 0 é o amanhecer e 1 é a noite. O dia passa em tempo real.
+export const daytime = (s: FarmState, now = Date.now()) =>
+  Math.min(1, Math.max(0, (now - s.dawn) / dayLength));
+// Tempo em texto: "45 s", "2 min" ou "1 min 30 s".
+export function span(ms: number) {
+  const total = Math.max(0, Math.ceil(ms / 1000)),
+    m = Math.floor(total / 60),
+    sec = total % 60;
+  return [m ? m + " min" : "", sec || !m ? sec + " s" : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+export function period(s: FarmState, now = Date.now()) {
+  const t = daytime(s, now);
   return t < 0.35
     ? "🌅 Manhã"
     : t < 0.65
       ? "☀️ Tarde"
-      : t < 0.85
+      : t < nightfall
         ? "🌇 Entardecer"
         : "🌙 Noite";
 }
-// Relógio da fazenda, em minutos desde a meia-noite: das 6h às 22h. Anda com a
-// energia, e cada trecho começa junto com o período correspondente.
+// Relógio da fazenda, em minutos desde a meia-noite: das 6h às 22h. Anda em
+// tempo real, e cada trecho começa junto com o período correspondente.
 const hours = [
   [0, 6],
   [0.35, 12],
   [0.65, 17],
-  [0.85, 19],
+  [nightfall, 19],
   [1, 22],
 ];
-export function minutes(s: FarmState) {
-  const t = daytime(s);
+export function minutes(s: FarmState, now = Date.now()) {
+  const t = daytime(s, now);
   let i = 0;
   while (i < hours.length - 2 && t >= hours[i + 1][0]) i++;
   const [from, start] = hours[i],

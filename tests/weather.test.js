@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { restore, valid } from "../app/src/storage.ts";
-import { createFarm, harvestDay, sow } from "../app/src/farm.ts";
+import { timed } from "./clock.js";
+import { left, sow } from "../app/src/farm.ts";
 import { crops } from "../app/src/catalog.ts";
 import { rains, weather } from "../app/src/weather.ts";
 import { governor, levels } from "../app/src/view/quality.ts";
@@ -18,7 +19,7 @@ const find = (farmId, wet, from = 2) => {
 const farmOn = (day, farmId = "teste") => {
   const s = restore();
   Object.assign(s, { farmId, day });
-  return [s, createFarm(s)];
+  return [s, timed(s)];
 };
 test("O tempo é fixo por fazenda e dia, e todo bloco de 5 dias tem chuva", () => {
   const seen = new Set();
@@ -41,39 +42,26 @@ test("O tempo é fixo por fazenda e dia, e todo bloco de 5 dias tem chuva", () =
   assert.notEqual(plan("a"), plan("b"));
 });
 test("A chuva rega de graça e conta como a rega do dia", () => {
-  const day = find("teste", true, 10);
-  const [s, g] = farmOn(day - 1);
-  s.fields[0] = { type: 3, start: s.day };
-  const message = g.advance();
-  assert.match(message, /chuva regou/);
-  assert.equal(s.fields[0].start, day - 2);
-  assert.equal(s.water, day);
-  const energy = s.energy;
+  const [s, g] = farmOn(find("teste", true, 10) - 1);
+  s.fields[0] = { type: 3, start: s.dawn + 300000 };
+  assert.match(g.nextDay(), /chuva regou/);
+  assert.equal(left(s.fields[0], g.now()), 240000 * 0.75 - 60000);
+  assert.equal(s.water, s.day);
+  const { start } = s.fields[0];
   g.irrigate();
-  assert.equal(s.energy, energy);
-  assert.equal(s.fields[0].start, day - 2);
+  assert.equal(s.energy, 20);
+  assert.equal(s.fields[0].start, start);
 });
-test("Chuva soma com a irrigação e não passa do ponto de colheita", () => {
-  const day = find("teste", true, 10);
-  const [s, g] = farmOn(day - 1);
+test("Na terra regada a planta nasce adiantada, e a chuva soma com a irrigação", () => {
+  const [s, g] = farmOn(find("teste", false));
+  g.plot(0, 2);
+  assert.equal(left(s.fields[0], g.now()), 120000);
   s.sprinkler = true;
-  s.fields[0] = { type: 3, start: s.day };
-  s.fields[1] = { type: 1, start: s.day };
-  g.advance();
-  assert.equal(s.fields[0].start, day - 3);
-  assert.equal(day - s.fields[1].start, 2);
-});
-test("Plantar na chuva adianta um dia, menos o trigo", () => {
-  const [s, g] = farmOn(find("teste", true));
-  g.plot(0, 1);
-  g.plot(1, 0);
-  assert.equal(s.fields[0].start, s.day - 1);
-  assert.equal(s.fields[1].start, s.day);
-  g.plot(1, 0);
-  assert.equal(s.stock[0], 0);
-  const [dry, h] = farmOn(find("teste", false));
-  h.plot(0, 1);
-  assert.equal(dry.fields[0].start, dry.day);
+  g.plot(1, 2);
+  assert.equal(left(s.fields[1], g.now()), 90000);
+  while (s.water !== s.day) g.nextDay();
+  g.plot(4, 2);
+  assert.equal(left(s.fields[4], g.now()), 60000);
   assert.ok(valid(JSON.parse(JSON.stringify(s))));
 });
 test("A qualidade só cai com lentidão constante e para no último nível", () => {
@@ -113,18 +101,18 @@ for (const name of ["galinha", "vaca", "porco", "ovelha"])
       assert.ok(scene.getObjectByName(id), id);
     assert.equal(scene.getObjectByName("legLF").children.length, 2);
   });
-test("A previsão de colheita acerta com chuva, irrigação e tempo seco", () => {
-  for (const sprinkler of [false, true])
-    for (let day = 1; day < 40; day++)
-      for (let type = 0; type < 4; type++) {
-        const [s, g] = farmOn(day);
-        s.sprinkler = sprinkler;
-        s.fields[0] = sow(s, type);
-        const expected = harvestDay(s, s.fields[0]);
-        while (s.day - s.fields[0].start < crops[type][4]) {
-          assert.ok(s.day < expected);
-          g.advance();
-        }
-        assert.equal(s.day, expected);
-      }
+test("Cultivos mais elaborados demoram mais, e a previsão acerta", () => {
+  crops.forEach((c, i) => i && assert.ok(c[4] > crops[i - 1][4]));
+  for (const wet of [false, true])
+    for (let type = 0; type < 4; type++) {
+      const [s, g] = farmOn(2);
+      if (wet) s.water = 2;
+      s.fields[0] = sow(s, type, g.now());
+      g.wait(left(s.fields[0], g.now()) - 1);
+      g.plot(0, 0);
+      assert.equal(s.stock[type], 0);
+      g.wait(1);
+      g.plot(0, 0);
+      assert.equal(s.stock[type], 1);
+    }
 });

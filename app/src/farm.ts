@@ -3,34 +3,87 @@ import {
   appleLimit,
   cost,
   crops,
+  dayLength,
   effort,
   fishDays,
   lakes,
+  nightfall,
   order,
+  restTime,
   rush,
   values,
+  waterBoost,
 } from "./catalog";
 import { rains } from "./weather";
-import { claim, level, lucky, maxEnergy, pack, sellProduct } from "./economy";
+import { claim, level, lucky, maxEnergy, pack, sellProduct, span } from "./economy";
 type Field = NonNullable<FarmState["fields"][number]>;
-// Na chuva a muda já nasce regada. O trigo leva só um dia e não adianta.
-export const sow = (s: FarmState, type: number): Field => ({
+const growTime = (f: Field) => crops[f.type][4] * 1000;
+// Crescimento de 0 a 1 e o tempo que falta, em milissegundos.
+export const grown = (f: Field, now = Date.now()) =>
+  Math.min(1, Math.max(0, (now - f.start) / growTime(f)));
+export const left = (f: Field, now = Date.now()) =>
+  Math.max(0, f.start + growTime(f) - now);
+// Na terra regada a muda já nasce adiantada. A chuva soma com a irrigação:
+// ninguém perde por já ter regadores.
+export const sow = (s: FarmState, type: number, now = Date.now()): Field => ({
   type,
-  start: s.day - Number(rains(s) && crops[type][4] > 1),
+  start:
+    now -
+    Math.round(
+      crops[type][4] *
+        1000 *
+        waterBoost *
+        (Number(s.sprinkler) + Number(s.water === s.day)),
+    ),
 });
-// Dia em que a planta estará pronta, contando a irrigação e as próximas chuvas.
-// Repete as regas de advance. Regar à mão adianta esse dia.
-export function harvestDay(s: FarmState, { type, start }: Field) {
-  const days = crops[type][4];
-  let day = s.day;
-  while (day - start < days) {
-    day++;
-    if (s.sprinkler && day - start < days) start--;
-    if (rains({ farmId: s.farmId, day }) && day - start < days) start--;
-  }
-  return day;
+function water(s: FarmState, now: number) {
+  s.fields.forEach((f) => {
+    if (f && left(f, now)) f.start -= Math.round(growTime(f) * waterBoost);
+  });
+  s.water = s.day;
 }
-function rules(s: FarmState) {
+function dawn(s: FarmState, now: number) {
+  s.day++;
+  if (s.fed)
+    s.pens.forEach((v, i) => {
+      if (v) s.extra[i]++;
+    });
+  s.fed = false;
+  if (s.orchard) s.apples = Math.min(appleLimit, s.apples + 1);
+  if (s.fishFed) s.fishGrowth++;
+  s.fishFed = false;
+  if (rains(s)) water(s, now);
+}
+function news(s: FarmState, now: number) {
+  const n = s.fields.filter((f) => f && !left(f, now)).length;
+  return (
+    (rains(s) && s.fields.some(Boolean) ? "🌧️ A chuva regou a lavoura! " : "") +
+    (n
+      ? n + (n > 1 ? " prontos" : " pronto") + "! Toque na planta para colher."
+      : "Dia " + s.day + " · toque na terra para plantar")
+  );
+}
+// Põe a fazenda em dia com o relógio real: energia e amanheceres, inclusive os
+// que passaram com o jogo fechado. Devolve a notícia se começou outro dia.
+export function tick(s: FarmState, now = Date.now()) {
+  // Relógio do aparelho atrasado: traz tudo junto, sem travar nem perder nada.
+  const back = Math.max(0, s.dawn - now);
+  s.dawn -= back;
+  s.rest = Math.min(now, s.rest - back);
+  if (back) s.fields.forEach((f) => f && (f.start -= back));
+  const points = Math.floor((now - s.rest) / restTime);
+  s.energy = Math.min(maxEnergy(s), s.energy + points);
+  s.rest = s.energy === maxEnergy(s) ? now : s.rest + points * restTime;
+  const days = Math.floor((now - s.dawn) / dayLength);
+  if (!days) return;
+  s.dawn += days * dayLength;
+  // Depois de poucos dias nada mais se acumula: o resto só conta no calendário.
+  const steps = Math.min(5, days);
+  s.day += days - steps;
+  for (let i = 0; i < steps; i++) dawn(s, now);
+  return news(s, now);
+}
+function rules(s: FarmState, now = Date.now()) {
   const price = () => 50 + 30 * (s.land - 9);
   const total = () =>
     s.stock.reduce(
@@ -38,14 +91,9 @@ function rules(s: FarmState) {
       s.extra.reduce((a, v, i) => a + v * values[i], 0),
     );
   const tired = (n: number) =>
-    s.energy < n ? "Sem energia. Durma para começar um novo dia." : undefined;
-  function water() {
-    s.fields.forEach((f) => {
-      if (f && s.day - f.start < crops[f.type][4]) f.start--;
-    });
-    s.water = s.day;
-  }
-
+    s.energy < n
+      ? "Sem energia. Volta 1 ⚡ a cada " + span(restTime) + "."
+      : undefined;
   function feed() {
     if (s.fed) return "Já alimentados.";
     if (!s.stock[0]) return "Falta trigo no celeiro para alimentar.";
@@ -62,8 +110,8 @@ function rules(s: FarmState) {
       return "Rega indisponível.";
     if (tired(effort.water)) return tired(effort.water);
     s.energy -= effort.water;
-    water();
-    return "Plantas regadas!";
+    water(s, now);
+    return "Lavoura regada! Hoje tudo cresce mais rápido.";
   }
   function feedFish() {
     const { food } = lakes[s.lake - 1];
@@ -133,8 +181,8 @@ function rules(s: FarmState) {
     if ((s.plotOrder ?? order).indexOf(i) >= s.land)
       return say("Toque no + para comprar este terreno.");
     if (f) {
-      let left = c[4] - s.day + f.start;
-      if (left > 0) return say(c[0] + " · faltam " + left + " dia(s)");
+      const wait = left(f, now);
+      if (wait) return say(c[0] + " · colha em " + span(wait));
       if (tired(effort.plot)) return tired(effort.plot);
       s.energy -= effort.plot;
       s.fields[i] = null;
@@ -158,13 +206,13 @@ function rules(s: FarmState) {
       s.energy -= effort.plot;
       if (s.seeds[t]) s.seeds[t]--;
       else s.money -= c[2];
-      const field = sow(s, t);
+      const field = sow(s, t, now);
       s.fields[i] = field;
       say(
         c[0] +
-          " · colha no dia " +
-          harvestDay(s, field) +
-          (field.start < s.day ? " · 🌧️ a chuva adiantou" : ""),
+          " · colha em " +
+          span(left(field, now)) +
+          (field.start < now ? " · 💧 a terra regada adiantou" : ""),
       );
     }
     return message;
@@ -172,11 +220,11 @@ function rules(s: FarmState) {
   // Gasta trevos para adiantar um processo. O dia continua o mesmo.
   function hurry(target: Rush) {
     const ripening = (f: Field | null) =>
-      !!f && s.day - f.start < crops[f.type][4];
+      !!f && left(f, now) > 0;
     let price: number, blocked: string | false, message: string;
     let apply: () => void;
     const ripen = (f: Field | null) => {
-      if (f && ripening(f)) f.start = s.day - crops[f.type][4];
+      if (f && ripening(f)) f.start = now - growTime(f);
     };
     if (target === "energy") {
       price = rush.energy;
@@ -207,29 +255,15 @@ function rules(s: FarmState) {
     apply();
     return "🍀 " + message;
   }
-  function advance() {
-    s.day++;
-    if (s.fed)
-      s.pens.forEach((v, i) => {
-        if (v) s.extra[i]++;
-      });
-    s.fed = false;
-    if (s.orchard) s.apples = Math.min(appleLimit, s.apples + 1);
-    if (s.fishFed) s.fishGrowth++;
-    s.fishFed = false;
+  // Dormir pula o resto da noite e recupera toda a energia.
+  function sleep() {
+    const wait = s.dawn + nightfall * dayLength - now;
+    if (wait > 0)
+      return "Ainda é dia. Você poderá dormir em " + span(wait) + ".";
+    s.dawn = s.rest = now;
+    dawn(s, now);
     s.energy = maxEnergy(s);
-    if (s.sprinkler) water();
-    // A chuva soma com a irrigação: ninguém perde por já ter regadores.
-    const wet = rains(s),
-      growing = s.fields.some(Boolean);
-    if (wet) water();
-    const news = wet && growing ? "🌧️ A chuva regou a lavoura! " : "";
-    let n = s.fields.filter(
-      (f) => f && s.day - f.start >= crops[f.type][4],
-    ).length;
-    return n
-      ? news + n + " prontos! Toque na planta para colher."
-      : news + "Dia " + s.day + " · toque na terra para plantar";
+    return news(s, now);
   }
   function sell() {
     let n = total();
@@ -254,7 +288,7 @@ function rules(s: FarmState) {
   }
   return {
     plot,
-    advance,
+    sleep,
     sell,
     expand,
     price,
@@ -272,7 +306,7 @@ function rules(s: FarmState) {
 }
 
 type Action =
-  | { type: "feed" | "irrigate" | "advance" | "sell" }
+  | { type: "feed" | "irrigate" | "sleep" | "sell" }
   | { type: "expand"; index?: number }
   | { type: "feedFish" | "fish" | "enlarge" | "pick" }
   | { type: "plot"; index: number; seed: number }
@@ -288,18 +322,19 @@ export interface Command {
 }
 
 // Aplicar sobre o estado da fazenda já autorizada pelo anfitrião.
-export function applyCommand(s: FarmState, cmd: Command) {
+export function applyCommand(s: FarmState, cmd: Command, now = Date.now()) {
   if (cmd.farmId !== s.farmId || cmd.revision !== s.revision)
     return "Partida desatualizada. Sincronize novamente.";
+  tick(s, now);
   const a = cmd.action,
-    game = rules(s),
+    game = rules(s, now),
     before = level(s);
   function execute() {
     switch (a.type) {
       case "feed":
         return game.feed();
-      case "advance":
-        return game.advance();
+      case "sleep":
+        return game.sleep();
       case "irrigate":
         return game.irrigate();
       case "expand":
@@ -349,9 +384,13 @@ export function applyCommand(s: FarmState, cmd: Command) {
   }
   return message;
 }
-export function createFarm(s: FarmState) {
+export function createFarm(s: FarmState, clock = Date.now) {
   const send = (action: Action) =>
-    applyCommand(s, { farmId: s.farmId, revision: s.revision, action });
+    applyCommand(
+      s,
+      { farmId: s.farmId, revision: s.revision, action },
+      clock(),
+    );
   const { price, total, prices } = rules(s);
   return {
     price,
@@ -366,7 +405,8 @@ export function createFarm(s: FarmState) {
     claim: (id: string) => send({ type: "claim", id }),
     feed: () => send({ type: "feed" }),
     irrigate: () => send({ type: "irrigate" }),
-    advance: () => send({ type: "advance" }),
+    sleep: () => send({ type: "sleep" }),
+    tick: () => tick(s, clock()),
     expand: (index?: number) => send({ type: "expand", index }),
     sell: () => send({ type: "sell" }),
     feedFish: () => send({ type: "feedFish" }),

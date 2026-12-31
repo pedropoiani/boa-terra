@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parse, restore } from "../app/src/storage.ts";
-import { applyCommand, createFarm } from "../app/src/farm.ts";
+import { applyCommand } from "../app/src/farm.ts";
+import { timed } from "./clock.js";
 import { lucky, maxEnergy } from "../app/src/economy.ts";
 import { rush } from "../app/src/catalog.ts";
 
@@ -12,7 +13,7 @@ const farm = (clovers = 0) => {
     stock: [0, 0, 0, 0],
     clovers,
   });
-  return [s, createFarm(s)];
+  return [s, timed(s)];
 };
 test("Trevos vêm de missões, de cada 5 níveis e da sorte na colheita", () => {
   const [s, g] = farm();
@@ -27,7 +28,7 @@ test("Trevos vêm de missões, de cada 5 níveis e da sorte na colheita", () => 
   let n = 1;
   while (!lucky({ farmId: "teste", harvest: n })) n++;
   s.harvest = n - 1;
-  s.fields[0] = { type: 0, start: s.day - 1 };
+  s.fields[0] = { type: 0, start: s.dawn - 30000 };
   assert.match(g.plot(0, 0), /trevo/);
   assert.equal(s.clovers, 3);
 });
@@ -76,7 +77,7 @@ test("Sem trevos ou sem nada a acelerar, não cobra nem muda", () => {
         farmId: rich.farmId,
         revision: rich.revision,
         action: { type: "rush", target: t },
-      }),
+      }, h.now()),
     );
   assert.equal(typeof h.hurry("fields"), "string");
 });

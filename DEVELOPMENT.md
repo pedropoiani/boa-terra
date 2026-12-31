@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.11.0
+# Boa Terra 3D · 0.12.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -46,7 +46,7 @@ Para o futuro servidor, autentique o jogador, confira o acesso à fazenda e vali
 
 ## Dia, energia e lago na versão 0.8
 
-Plantar, colher, regar, alimentar, pescar e colher maçãs gastam energia (effort em catalog.ts). Vender, comprar e construir não gastam. O máximo é 20 no nível 1 e cresce 2 por nível até 40. A hora do dia vem da energia restante (daytime em economy.ts), sem depender do relógio do aparelho. Dormir envia o comando advance, que vira o dia e recarrega a energia. Partidas antigas recebem a energia cheia do seu nível.
+Plantar, colher, regar, alimentar, pescar e colher maçãs gastam energia (effort em catalog.ts). Vender, comprar e construir não gastam. O máximo é 20 no nível 1 e cresce 2 por nível até 40. O dia e a energia andam em tempo real desde a versão 0.12. Partidas antigas recebem a energia cheia do seu nível.
 
 A macieira guarda até 3 maçãs e precisa ser colhida. O cardume precisa de 2 dias alimentados para a pesca e espera sem perda quando não é alimentado. Os tamanhos, preços e rendimentos ficam em lakes. O peixe ocupa a posição 5 de extra.
 
@@ -68,23 +68,33 @@ As versões seguem abaixo da 1.0 até a decisão de lançá-la. O número aparec
 
 weather.ts calcula o tempo a partir de farmId e do dia, sem salvar nada: recarregar não muda o resultado e um servidor chega ao mesmo valor. Cada bloco de 5 dias tem uma ou duas chuvas, e o primeiro dia é sempre de sol. Mudar o cálculo muda a previsão das partidas em andamento.
 
-Ao amanhecer com chuva ou tempestade, a lavoura avança um dia sem gastar energia, somando com a irrigação. Isso conta como a rega do dia. O que é plantado na chuva já nasce um dia adiantado, menos o trigo.
+Ao amanhecer com chuva ou tempestade, a lavoura é regada sem gastar energia, e isso conta como a rega do dia.
 
-A hora do dia continua vindo da energia. view/climate.ts desenha chuva, respingos, poças, nuvens e neblina, e devolve o clima do momento, que view/daylight.ts usa na luz. O relâmpago é um clarão único e suave, desligado quando o aparelho pede menos movimento. Os vidros de janela usam windowGlass e os lampiões lampGlass, ambos em view/build.ts.
+view/climate.ts desenha chuva, respingos, poças, nuvens e neblina, e devolve o clima do momento, que view/daylight.ts usa na luz. O relâmpago é um clarão único e suave, desligado quando o aparelho pede menos movimento. Os vidros de janela usam windowGlass e os lampiões lampGlass, ambos em view/build.ts.
 
 Os animais sorteiam o que fazer pelos pesos em view/animals.ts, um para tempo seco e outro para chuva. Deitar só abaixa o corpo: as patas continuam no lugar.
 
 ## Ficha da planta e relógio na versão 0.10.2
 
-Tocar em uma planta crescendo abre a ficha dela (showCrop em ui.ts). A planta pronta continua sendo colhida no toque e só abre a ficha quando falta energia. harvestDay em farm.ts prevê o dia da colheita repetindo as regas de advance: ao mudar uma, mude a outra. O toque considera a altura das plantas (touched em view/scene.ts).
+Tocar em uma planta crescendo abre a ficha dela (showCrop em ui.ts). A planta pronta continua sendo colhida no toque e só abre a ficha quando falta energia. O toque considera a altura das plantas (touched em view/scene.ts).
 
-O relógio mostra a hora da fazenda, das 6h às 22h (minutes em economy.ts). Ele anda com a energia gasta, junto com a luz do dia, e não com o tempo real.
+O relógio mostra a hora da fazenda, das 6h às 22h (minutes em economy.ts). Ele anda junto com a luz do dia.
 
 ## Trevos na versão 0.11
 
 O trevo é a moeda rara e só se ganha jogando: 1 por missão resgatada, 1 a cada 5 níveis e cerca de 1 a cada 50 colheitas (lucky em economy.ts, sorteio fixo por fazenda e número da colheita). Partidas antigas recebem 1 por missão já resgatada.
 
-Os trevos amadurecem uma planta ou a lavoura inteira, completam o cardume ou enchem a energia, com os preços em rush, em catalog.ts. O comando é rush e nenhum deles vira o dia. Encher a energia também volta o relógio para a manhã, porque a hora vem da energia. Ao mudar preços ou XP, confira que acelerar não rende mais trevos do que custa.
+Os trevos amadurecem uma planta ou a lavoura inteira, completam o cardume ou enchem a energia, com os preços em rush, em catalog.ts. O comando é rush e nenhum deles vira o dia. Ao mudar preços ou XP, confira que acelerar não rende mais trevos do que custa.
+
+## Tempo real na versão 0.12
+
+Os tempos ficam em catalog.ts. Cada cultivo tem seus segundos em crops: trigo 30 s, cenoura 1 min, milho 2 min e morango 4 min. Um dia dura 6 min (dayLength) e a energia volta 1 ponto a cada 10 s (restTime). Dormir só é possível a partir das 19h (nightfall): pula o resto da noite e enche a energia. Sem dormir, o dia vira sozinho.
+
+A partida guarda horários reais em milissegundos: dawn (último amanhecer), rest (último ponto de energia) e start de cada planta. tick em farm.ts põe tudo em dia, a cada segundo, antes de cada comando e ao abrir o jogo. Por isso tudo continua com o jogo fechado. Se o relógio do aparelho voltar, os horários recuam juntos. Adiantar o relógio adianta a fazenda: um servidor deve passar o próprio horário a applyCommand.
+
+A terra regada, à mão ou pela chuva, adianta 25% do crescimento (waterBoost) do que está plantado e do que for plantado no mesmo dia. A irrigação adianta 25% de cada plantio e soma com a chuva. restore converte os plantios em dias das partidas anteriores, mantendo a fração já crescida.
+
+Nos testes, use tests/clock.js para simular a passagem do tempo.
 
 ## Desempenho na versão 0.10
 
