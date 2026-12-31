@@ -1,3 +1,4 @@
+import { house } from "./houses";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { kinds, available, size, type Item } from "../layout";
@@ -28,11 +29,9 @@ function light(mat: T.Material, at: number[], size: number[]) {
   mesh.scale.set(size[0], size[1], size[2]);
   return mesh;
 }
-// Luzes do celeiro e do silo, que vêm prontos do Blender.
 export function wire([barn, silo]: T.Group[]) {
-  for (const x of [-1.25, 1.25])
-    barn.add(light(windowGlass, [x, 1.2, 1.44], [0.5, 0.63, 0.06]));
-  barn.add(light(lampGlass, [0, 1.92, 1.53], [0.22, 0.2, 0.2]));
+  barn.add(house(true, windowGlass));
+  barn.add(light(lampGlass, [0, 1.75, 1.1], [.15,.15,.15]));
   silo.add(light(lampGlass, [0, 3.62, 0], [0.2, 0.2, 0.2]));
 }
 const shapes = new Map<number, T.Group>();
@@ -41,6 +40,7 @@ function furniture(k: number) {
   return shapes.get(k)!.clone();
 }
 function assemble(k: number) {
+  if (k === 2) return house(false, windowGlass);
   const group = new T.Group(),
     parts: T.Mesh[] = [];
   function add(
@@ -245,3 +245,4 @@ export function construction(
     },
   };
 }
+
