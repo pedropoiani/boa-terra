@@ -8,10 +8,12 @@ import {
   fishDays,
   goods,
   lakes,
+  rush,
   species,
 } from "./catalog";
 import {
   level,
+  maxEnergy,
   missions,
   packPrice,
   products,
@@ -22,12 +24,12 @@ import { hud } from "./hud";
 const tabs = [
   ["🐔", "Cuidados", "Alimente os animais e cuide da lavoura."],
   ["🐟", "Lago", "Alimente os peixes por 2 dias e depois pesque."],
-  ["🛒", "Loja", "Terrenos, sementes, animais e melhorias."],
+  ["🛒", "Loja", "Terrenos, sementes, animais, melhorias e trevos."],
   ["🪙", "Mercado", "Reserve trigo para os animais e os peixes."],
   [
     "🎁",
     "Missões",
-    "Cada nível rende 10 moedas. A cada 5, também 5 sementes de morango.",
+    "Cada nível rende 10 moedas. A cada 5, também 5 sementes de morango e 1 trevo.",
   ],
 ];
 interface Card {
@@ -54,6 +56,7 @@ export function interfaceFor(
   const say = (t: string) => ($("hint").textContent = t);
   const plotMenu = $("plotMenu") as HTMLDialogElement;
   const confirmPlot = $("confirmPlot") as HTMLButtonElement;
+  const rushPlot = $("rushPlot") as HTMLButtonElement;
   $("cancelPlot").onclick = () => plotMenu.close();
   plotMenu.onclick = e => {
     if (e.target === plotMenu) plotMenu.close();
@@ -62,6 +65,7 @@ export function interfaceFor(
   function choosePlot(index: number) {
     planting(false);
     const locked = (s.plotOrder ?? order).indexOf(index) >= s.land;
+    rushPlot.hidden = true;
     const choices = $("varieties");
     choices.replaceChildren();
     $("plotBalance").textContent = "Terreno " + (index + 1) + " · 🪙 " + s.money + " · ⚡ " + s.energy;
@@ -185,6 +189,14 @@ export function interfaceFor(
         run(game.irrigate);
         showCrop(index);
       }
+    };
+    rushPlot.hidden = ready;
+    rushPlot.disabled = s.clovers < rush.plant;
+    rushPlot.textContent =
+      "Amadurecer agora · 🍀 " + rush.plant + " de " + s.clovers;
+    rushPlot.onclick = () => {
+      run(() => game.hurry(index));
+      showCrop(index);
     };
     if (!plotMenu.open) plotMenu.showModal();
   }
@@ -339,6 +351,16 @@ export function interfaceFor(
         : s.fishGrowth + " de " + fishDays + " dias alimentados",
       bar: s.fishGrowth / fishDays,
     })("Pescar", game.fish, !ready || s.energy < effort.fish);
+    if (!ready)
+      card({
+        icon: "🍀",
+        title: "Apressar o cardume",
+        detail: "Fica pronto para a pesca agora mesmo",
+      })(
+        "🍀 " + rush.fish,
+        () => game.hurry("fish"),
+        s.clovers < rush.fish,
+      );
     card({
       icon: "🌾",
       title: "Alimentar os peixes",
@@ -461,6 +483,39 @@ export function interfaceFor(
       game.prices.sprinkler,
       "sprinkler",
     );
+    heading("Trevos · você tem " + s.clovers);
+    const growing = s.fields.filter(
+      (f) => f && s.day - f.start < crops[f.type][4],
+    ).length;
+    card({
+      icon: "🌱",
+      title: "Amadurecer a lavoura",
+      detail: growing
+        ? growing + (growing > 1 ? " plantas ficam prontas" : " planta fica pronta") + " agora"
+        : "Nenhuma planta crescendo",
+    })(
+      "🍀 " + rush.fields,
+      () => game.hurry("fields"),
+      !growing || s.clovers < rush.fields,
+    );
+    const rested = s.energy >= maxEnergy(s);
+    card({
+      icon: "☕",
+      title: "Café reforçado",
+      detail: rested
+        ? "Sua energia já está cheia"
+        : "Energia cheia sem terminar o dia",
+    })(
+      "🍀 " + rush.energy,
+      () => game.hurry("energy"),
+      rested || s.clovers < rush.energy,
+    );
+    card({
+      icon: "🍀",
+      title: "Como conseguir trevos",
+      detail:
+        "1 por missão, 1 a cada 5 níveis e, com sorte, 1 escondido na colheita.",
+    });
   }
   function market() {
     const stock = [...s.stock, ...s.extra];
@@ -510,7 +565,7 @@ export function interfaceFor(
           : next === 3
             ? " e pacote de morango na loja"
             : next % 5 === 0
-              ? " e 5 sementes de morango"
+              ? ", 5 sementes de morango e 1 trevo 🍀"
               : ""),
     });
     card({
@@ -529,7 +584,7 @@ export function interfaceFor(
       card({
         icon: done ? "✅" : n < m.target ? "🎯" : "🎁",
         title: m.title,
-        detail: n + "/" + m.target + " · +" + m.coins + " moedas · +15 XP",
+        detail: n + "/" + m.target + " · +" + m.coins + " moedas · +15 XP · +1 🍀",
         bar: n / m.target,
         done,
       })(
@@ -625,6 +680,11 @@ export function interfaceFor(
   $("clock").onclick = () =>
     say("O relógio anda conforme você trabalha. Durma para começar outro dia.");
   $("goal").onclick = () => open(4);
+  $("luck").onclick = () => {
+    open(2);
+    // A seção dos trevos é a última da loja.
+    $("tools").scrollTop = $("tools").scrollHeight;
+  };
   $("buy").onclick = () => run(game.expand);
   // Salva o novo dia logo que a tela escurece, antes de amanhecer.
   $("next").onclick = () => {

@@ -7,6 +7,7 @@ export function hud(s: FarmState, $: Lookup) {
   const panel = $("panel") as HTMLDialogElement;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let money = s.money,
+    clovers = s.clovers,
     shown = s.money,
     rank = level(s),
     frame = 0;
@@ -94,6 +95,19 @@ export function hud(s: FarmState, $: Lookup) {
         purse,
         gain > 0 ? "delta" : "delta minus",
         (gain > 0 ? "+" : "−") + Math.abs(gain),
+      );
+    }
+    $("clovers").textContent = $("pouch").textContent = String(s.clovers);
+    $("luck").setAttribute("aria-label", `Trevos: ${s.clovers}. Ver como usar`);
+    if (s.clovers !== clovers) {
+      const gain = s.clovers - clovers;
+      clovers = s.clovers;
+      const purse = $(panel.open ? "luckPurse" : "luck");
+      pulse(purse, gain > 0 ? "gain" : "spend");
+      float(
+        purse,
+        gain > 0 ? "delta" : "delta minus",
+        (gain > 0 ? "+" : "−") + Math.abs(gain) + " 🍀",
       );
     }
     if (now > rank) {

@@ -12,6 +12,8 @@ export const species = ["Galinheiro", "Estábulo", "Chiqueiro", "Aprisco"],
   cost = [0, 75, 120, 180];
 // Energia gasta em cada tarefa. Vender, comprar e construir não cansam.
 export const effort = { plot: 1, water: 2, feed: 1, fish: 2, pick: 1 };
+// Trevos, a moeda rara: custo de cada aceleração. O dia não avança com elas.
+export const rush = { plant: 1, fish: 1, energy: 2, fields: 3 };
 export const appleLimit = 3;
 // Dias alimentados até o cardume ficar pronto para a pesca.
 export const fishDays = 2;

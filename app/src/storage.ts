@@ -26,6 +26,7 @@ export function restore(old?: Partial<FarmState>) {
     fishGrowth: 0,
     fished: 0,
     money: 50,
+    clovers: 0,
     day: 1,
     harvest: 0,
     land: 9,
@@ -40,6 +41,8 @@ export function restore(old?: Partial<FarmState>) {
   )
     s = { ...s, ...old };
   if (old?.xp == null) s.xp = s.harvest * 10;
+  // Partidas antigas recebem os trevos das missões já resgatadas.
+  if (old?.clovers == null) s.clovers = s.claimed?.length ?? 0;
   // Copia antes de completar para não alterar o objeto recebido.
   s.extra = [...(s.extra ?? [])];
   while (s.extra.length < 6) s.extra.push(0);
@@ -77,7 +80,7 @@ export function valid(v: unknown): v is Partial<FarmState> {
     (v.fields as unknown[]).length === 16 &&
     list(v.stock, count) &&
     (v.stock as unknown[]).length === crops.length &&
-    ["money", "day", "harvest", "quests", "xp", "sold", "meals"].every((k) =>
+    ["money", "clovers", "day", "harvest", "quests", "xp", "sold", "meals"].every((k) =>
       optional(k, count),
     ) &&
     ["energy", "apples", "fishGrowth", "fished", "revision"].every((k) =>

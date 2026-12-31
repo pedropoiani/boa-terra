@@ -1,4 +1,4 @@
-import type { FarmState, Purchase } from "./types";
+import type { FarmState, Purchase, Rush } from "./types";
 import {
   appleLimit,
   cost,
@@ -7,10 +7,11 @@ import {
   fishDays,
   lakes,
   order,
+  rush,
   values,
 } from "./catalog";
 import { rains } from "./weather";
-import { claim, level, maxEnergy, pack, sellProduct } from "./economy";
+import { claim, level, lucky, maxEnergy, pack, sellProduct } from "./economy";
 type Field = NonNullable<FarmState["fields"][number]>;
 // Na chuva a muda já nasce regada. O trigo leva só um dia e não adianta.
 export const sow = (s: FarmState, type: number): Field => ({
@@ -146,6 +147,10 @@ function rules(s: FarmState) {
         s.money += 30;
         say("Meta cumprida! +30 moedas");
       }
+      if (lucky(s)) {
+        s.clovers++;
+        say(message + " · 🍀 Você achou um trevo!");
+      }
     } else {
       if (!s.seeds[t] && s.money < c[2])
         return say("Poucas moedas? O trigo é grátis.");
@@ -163,6 +168,44 @@ function rules(s: FarmState) {
       );
     }
     return message;
+  }
+  // Gasta trevos para adiantar um processo. O dia continua o mesmo.
+  function hurry(target: Rush) {
+    const ripening = (f: Field | null) =>
+      !!f && s.day - f.start < crops[f.type][4];
+    let price: number, blocked: string | false, message: string;
+    let apply: () => void;
+    const ripen = (f: Field | null) => {
+      if (f && ripening(f)) f.start = s.day - crops[f.type][4];
+    };
+    if (target === "energy") {
+      price = rush.energy;
+      blocked = s.energy >= maxEnergy(s) && "Sua energia já está cheia.";
+      message = "Energia recuperada! O dia continua.";
+      apply = () => (s.energy = maxEnergy(s));
+    } else if (target === "fish") {
+      price = rush.fish;
+      blocked = s.fishGrowth >= fishDays && "O cardume está pronto. Pesque!";
+      message = "Cardume pronto para a pesca!";
+      apply = () => (s.fishGrowth = fishDays);
+    } else if (target === "fields") {
+      price = rush.fields;
+      blocked = !s.fields.some(ripening) && "Nenhuma planta crescendo.";
+      message = "Lavoura pronta para colher!";
+      apply = () => s.fields.forEach(ripen);
+    } else {
+      if (!order.includes(target)) return "Ação inválida.";
+      price = rush.plant;
+      blocked = !ripening(s.fields[target]) && "Nenhuma planta crescendo aqui.";
+      message = "Planta pronta para colher!";
+      apply = () => ripen(s.fields[target]);
+    }
+    if (blocked) return blocked;
+    if (s.clovers < price)
+      return "Faltam " + (price - s.clovers) + " trevo(s) 🍀.";
+    s.clovers -= price;
+    apply();
+    return "🍀 " + message;
   }
   function advance() {
     s.day++;
@@ -224,6 +267,7 @@ function rules(s: FarmState) {
     pick,
     prices,
     purchase,
+    hurry,
   };
 }
 
@@ -233,6 +277,7 @@ type Action =
   | { type: "feedFish" | "fish" | "enlarge" | "pick" }
   | { type: "plot"; index: number; seed: number }
   | { type: "purchase"; item: Purchase }
+  | { type: "rush"; target: Rush }
   | { type: "pack"; seed: number }
   | { type: "claim"; id: string }
   | { type: "sale"; product: number; quantity: number };
@@ -273,6 +318,8 @@ export function applyCommand(s: FarmState, cmd: Command) {
         return game.plot(a.index, a.seed);
       case "purchase":
         return game.purchase(a.item);
+      case "rush":
+        return game.hurry(a.target);
       case "pack":
         return pack(s, a.seed);
       case "claim":
@@ -288,13 +335,16 @@ export function applyCommand(s: FarmState, cmd: Command) {
   if (level(s) > before) {
     s.money += 10;
     const bonus = level(s) % 5 === 0;
-    if (bonus) s.seeds[3] += 5;
+    if (bonus) {
+      s.seeds[3] += 5;
+      s.clovers++;
+    }
     return (
       message +
       " · Nível " +
       level(s) +
       "! +10 moedas" +
-      (bonus ? " e 5 sementes de morango" : "")
+      (bonus ? ", 5 sementes de morango e 1 trevo 🍀" : "")
     );
   }
   return message;
@@ -309,6 +359,7 @@ export function createFarm(s: FarmState) {
     prices,
     plot: (index: number, seed: number) => send({ type: "plot", index, seed }),
     purchase: (item: Purchase) => send({ type: "purchase", item }),
+    hurry: (target: Rush) => send({ type: "rush", target }),
     pack: (seed: number) => send({ type: "pack", seed }),
     sale: (product: number, quantity: number) =>
       send({ type: "sale", product, quantity }),

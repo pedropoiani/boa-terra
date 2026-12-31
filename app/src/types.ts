@@ -8,6 +8,8 @@ export interface FarmState {
   claimed: string[];
   layout: import("./layout").Item[];
   money: number;
+  // Trevos, a moeda rara que acelera processos.
+  clovers: number;
   day: number;
   harvest: number;
   land: number;
@@ -31,4 +33,6 @@ export interface FarmState {
 export type Lookup = (id: string) => HTMLElement;
 // Terreno (índice), lago ou macieira tocados no mapa.
 export type Target = number | "lake" | "tree";
+// O que os trevos aceleram: um terreno (índice), a lavoura, o cardume ou a energia.
+export type Rush = number | "fields" | "fish" | "energy";
 export type Purchase = number | "orchard" | "sprinkler";

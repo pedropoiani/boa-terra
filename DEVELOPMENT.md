@@ -1,4 +1,4 @@
-# Boa Terra 3D · 0.10.2
+# Boa Terra 3D · 0.11.0
 
 Use Node.js 22.12 ou superior e npm. Execute os comandos na raiz.
 
@@ -79,6 +79,12 @@ Os animais sorteiam o que fazer pelos pesos em view/animals.ts, um para tempo se
 Tocar em uma planta crescendo abre a ficha dela (showCrop em ui.ts). A planta pronta continua sendo colhida no toque e só abre a ficha quando falta energia. harvestDay em farm.ts prevê o dia da colheita repetindo as regas de advance: ao mudar uma, mude a outra. O toque considera a altura das plantas (touched em view/scene.ts).
 
 O relógio mostra a hora da fazenda, das 6h às 22h (minutes em economy.ts). Ele anda com a energia gasta, junto com a luz do dia, e não com o tempo real.
+
+## Trevos na versão 0.11
+
+O trevo é a moeda rara e só se ganha jogando: 1 por missão resgatada, 1 a cada 5 níveis e cerca de 1 a cada 50 colheitas (lucky em economy.ts, sorteio fixo por fazenda e número da colheita). Partidas antigas recebem 1 por missão já resgatada.
+
+Os trevos amadurecem uma planta ou a lavoura inteira, completam o cardume ou enchem a energia, com os preços em rush, em catalog.ts. O comando é rush e nenhum deles vira o dia. Encher a energia também volta o relógio para a manhã, porque a hora vem da energia. Ao mudar preços ou XP, confira que acelerar não rende mais trevos do que custa.
 
 ## Desempenho na versão 0.10
 

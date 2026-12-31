@@ -16,6 +16,7 @@
         <span id="rank"></span><span id="xp"></span><span id="gift" hidden></span>
       </button>
       <div id="cash"><span aria-hidden="true">🪙</span> <span id="coins"></span></div>
+      <button id="luck">🍀 <span id="clovers"></span></button>
       <button id="settings" aria-label="Menu">☰</button>
     </div>
     <button id="clock">
@@ -67,9 +68,10 @@
     <div id="varieties"></div>
     <p id="plotDetail" role="status"></p>
     <button id="confirmPlot"></button>
+    <button id="rushPlot" hidden></button>
   </dialog>
   <dialog id="options" aria-label="Menu da fazenda">
-    <div class="row"><strong>Boa Terra</strong><small>v0.10.2</small></div>
+    <div class="row"><strong>Boa Terra</strong><small>v0.11.0</small></div>
     <button id="resume">Voltar à fazenda</button>
     <details id="sound"><summary>🎧 Som e música</summary>
       <button id="mute" aria-pressed="false">Silenciar tudo</button>
@@ -91,7 +93,7 @@
   <dialog id="panel" aria-labelledby="title">
     <div class="row">
       <h2 id="title">Minha fazenda</h2>
-      <span id="wallet">🪙 <span id="purse"></span>&nbsp; <span id="fuel"></span></span>
+      <span id="wallet">🪙 <span id="purse"></span>&nbsp; <span id="luckPurse">🍀 <span id="pouch"></span></span>&nbsp; <span id="fuel"></span></span>
       <button id="closePanel" aria-label="Fechar">✕</button>
     </div>
     <nav id="tabs"></nav>

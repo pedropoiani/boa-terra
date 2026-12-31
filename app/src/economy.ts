@@ -40,6 +40,15 @@ export function minutes(s: FarmState) {
     [to, end] = hours[i + 1];
   return Math.floor(60 * (start + ((end - start) * (t - from)) / (to - from)));
 }
+// Um trevo aparece em cerca de 1 a cada 50 colheitas. O sorteio depende só da
+// fazenda e do número da colheita: recarregar não muda o resultado.
+export function lucky({ farmId, harvest }: Pick<FarmState, "farmId" | "harvest">) {
+  let seed = 2166136261;
+  for (const c of farmId + ":trevo:" + harvest)
+    seed = Math.imul(seed ^ c.codePointAt(0)!, 16777619);
+  seed = Math.imul(seed ^ (seed >>> 15), 2246822519);
+  return ((seed ^ (seed >>> 13)) >>> 0) % 50 === 0;
+}
 export const missions = [
   {
     id: "first",
@@ -97,8 +106,9 @@ export function claim(s: FarmState, id: string) {
     return "Recompensa indisponível.";
   s.claimed.push(id);
   s.money += m.coins;
+  s.clovers++;
   s.xp += 15;
-  return "Missão concluída! +" + m.coins + " moedas e +15 XP";
+  return "Missão concluída! +" + m.coins + " moedas, +15 XP e +1 trevo 🍀";
 }
 export function packPrice(i: number) {
   return crops[i][2] * 4;

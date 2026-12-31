@@ -916,3 +916,25 @@ dialog[open]::backdrop {
   transition: transform 0.8s ease-out;
 }
 #face #minuteHand { left: calc(50% - 1px); width: 2px; height: 13px; background: #c93a22; }
+
+/* Trevos, a moeda rara */
+#hud #luck {
+  position: absolute;
+  top: 54px;
+  /* À esquerda dos botões de zoom. */
+  right: 56px;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 13px;
+  border: 2px solid #fff9e9;
+  border-radius: 20px;
+  background: #d3efb4;
+  color: #194936;
+  box-shadow: 0 2px 6px #15382b59;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#luckPurse { position: relative; display: inline-block; }
+#rushPlot { width: 100%; min-height: 46px; margin: 8px 0 0; background: #d3efb4; color: #194936; }
+#rushPlot:disabled { background: #e6eadb; color: #596448; box-shadow: none; }

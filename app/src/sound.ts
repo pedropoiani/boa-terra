@@ -204,6 +204,7 @@ export function soundscape(s: FarmState, $: Lookup) {
     return {
       day: s.day,
       money: s.money,
+      clovers: s.clovers,
       plants: s.fields.filter(Boolean).length,
       apples: s.apples,
       fed: s.fed,
@@ -242,7 +243,8 @@ export function soundscape(s: FarmState, $: Lookup) {
       else if (last.fed !== old.fed || last.pens !== old.pens) animal();
       else if (last.lake !== old.lake || last.land !== old.land)
         void play("madeira", "effects", 0.8);
-      else if (last.money !== old.money) void play("moedas", "effects", 0.7);
+      else if (last.money !== old.money || last.clovers !== old.clovers)
+        void play("moedas", "effects", 0.7);
       if (
         last.water !== old.water ||
         last.fished !== old.fished ||
